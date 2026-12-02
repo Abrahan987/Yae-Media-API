@@ -13,7 +13,7 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/` | Índice de rutas |
 
-También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`), W3C Media y los recursos compartidos de MDN. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Esta opción funciona independientemente de YouTube. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
+También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`) y W3C Media. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Esta opción funciona independientemente de YouTube. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
 
 Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
 
@@ -38,7 +38,7 @@ curl -fLG 'http://localhost:10000/mp4' --data-urlencode 'url=https://www.youtube
 Con un MP4 público de Sintel (Blender Foundation), alojado por MDN:
 
 ```sh
-curl -fG 'http://localhost:10000/mp3' --data-urlencode 'url=https://developer.mozilla.org/shared-assets/videos/sintel-short.mp4' -o sintel.mp3
+curl -fG 'http://localhost:10000/mp3' --data-urlencode 'url=https://raw.githubusercontent.com/mdn/learning-area/main/javascript/apis/video-audio/finished/video/sintel-short.mp4' -o sintel.mp3
 ```
 
 ## Ejemplo con Baileys

@@ -28,7 +28,7 @@ jobs:
           trap 'docker logs direct && docker rm -f direct' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:10000/health
           for format in mp3 mp4; do
-            curl --fail-with-body -sSG --max-time 90 "http://127.0.0.1:10000/$format" --data-urlencode 'url=https://developer.mozilla.org/shared-assets/videos/sintel-short.mp4' -o "direct.$format" || { cat "direct.$format"; exit 1; }
+            curl --fail-with-body -sSG --max-time 90 "http://127.0.0.1:10000/$format" --data-urlencode 'url=https://raw.githubusercontent.com/mdn/learning-area/main/javascript/apis/video-audio/finished/video/sintel-short.mp4' -o "direct.$format" || { cat "direct.$format"; exit 1; }
             docker cp "direct.$format" "direct:/tmp/direct.$format"
             codecs=$(docker exec direct ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "/tmp/direct.$format" | sort | paste -sd, -)
             echo "$format => $codecs"

@@ -41,9 +41,8 @@ export function publicMediaUrl(input) {
   let url;
   try { url = new URL(input); } catch { return null; }
   if (url.protocol !== 'https:' || url.port || url.username || url.password || !filePath.test(url.pathname)) return null;
-  const mdn = url.hostname === 'developer.mozilla.org' && url.pathname.startsWith('/shared-assets/');
   const r2 = /^pub-[a-f0-9]{32}\.r2\.dev$/.test(url.hostname);
-  if (!mdn && !r2 && !fileHosts.has(url.hostname)) return null;
+  if (!r2 && !fileHosts.has(url.hostname)) return null;
   url.hash = '';
   return url.href;
 }
@@ -64,7 +63,7 @@ async function convertPublicFile(url, format, directory, signal) {
   }
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new MediaError([401, 403, 404, 410].includes(response.status) ? 422 : 502, 'source_fetch', 'El origen no entregó el archivo.');
+    throw new MediaError([401, 403, 404, 410].includes(response.status) ? 422 : 502, 'source_fetch', 'El origen respondió HTTP ' + response.status + ' al pedir el archivo.');
   }
   try {
     await pipeline(response.body, createWriteStream(input, { flags: 'wx' }), { signal });
