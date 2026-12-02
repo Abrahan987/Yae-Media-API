@@ -2,3 +2,7 @@
 !package.json
 !server.js
 !media.js
+!catalog.js
+!tracks/
+!tracks/*.mp3
+!tracks/*.wav

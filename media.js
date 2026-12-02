@@ -6,6 +6,9 @@ import { promisify } from 'node:util';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const tracksDirectory = fileURLToPath(new URL('./tracks/', import.meta.url));
 
 export class MediaError extends Error {
   constructor(status, code, message) {
@@ -48,7 +51,7 @@ export function publicMediaUrl(input) {
 }
 
 export function fileLabel(id) {
-  return id.startsWith('https:') ? createHash('sha256').update(id).digest('hex').slice(0, 20) : id;
+  return validId.test(id) ? id : createHash('sha256').update(id).digest('hex').slice(0, 20);
 }
 
 async function convertPublicFile(url, format, directory, signal) {
@@ -147,11 +150,24 @@ function runDownloader(args, signal) {
 }
 
 export async function download(id, format, directory, signal) {
-  if (id.startsWith('https:')) await convertPublicFile(id, format, directory, signal);
-  else await runDownloader([...downloadArgs(format, directory), '--', 'https://www.youtube.com/watch?v=' + id], signal);
-  const path = join(directory, 'media.' + format);
+  let path = join(directory, 'media.' + format);
+  if (id.startsWith('catalog:')) {
+    const name = id.slice('catalog:'.length);
+    const input = join(tracksDirectory, name);
+    if (format !== 'mp3') throw new MediaError(422, 'missing_track', 'La pista del catálogo contiene solo audio.');
+    if (/\.mp3$/i.test(name)) path = input;
+    else await exec('ffmpeg', ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file', '-f', 'wav',
+      '-i', input, '-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', path],
+      { signal, killSignal: 'SIGKILL' });
+  } else if (id.startsWith('https:')) {
+    await convertPublicFile(id, format, directory, signal);
+  } else {
+    const source = id.startsWith('search:') ? 'ytsearch1:' + id.slice(7) : 'https://www.youtube.com/watch?v=' + id;
+    await runDownloader([...downloadArgs(format, directory), '--', source], signal);
+  }
   const file = await stat(path).catch(error => {
     if (error.code !== 'ENOENT') throw error;
+    if (id.startsWith('search:')) throw new MediaError(404, 'track_not_found', 'La búsqueda no produjo una pista descargable.');
     throw new MediaError(422, 'unavailable', 'El video no produjo un archivo descargable. Los directos en curso no son compatibles.');
   });
   if (!file.isFile() || !file.size) throw new MediaError(502, 'empty_media', 'El proveedor entregó un archivo vacío.');

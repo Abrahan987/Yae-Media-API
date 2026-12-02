@@ -27,6 +27,9 @@ jobs:
           docker run -d --name direct -p 127.0.0.1:10000:10000 yae-media
           trap 'docker logs direct && docker rm -f direct' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:10000/health
+          curl -fsSG --data-urlencode 'q=Yae Prueba' http://127.0.0.1:10000/play -o propio.mp3
+          docker cp propio.mp3 direct:/tmp/propio.mp3
+          test "$(docker exec direct ffprobe -v error -show_entries stream=codec_name -of csv=p=0 /tmp/propio.mp3)" = mp3
           for format in mp3 mp4; do
             curl --fail-with-body -sSG --max-time 90 "http://127.0.0.1:10000/$format" --data-urlencode 'url=https://raw.githubusercontent.com/mdn/learning-area/main/javascript/apis/video-audio/finished/video/sintel-short.mp4' -o "direct.$format" || { cat "direct.$format"; exit 1; }
             docker cp "direct.$format" "direct:/tmp/direct.$format"
@@ -59,4 +62,12 @@ jobs:
             docker cp "probe.$format" "api:/tmp/probe.$format"
             docker exec api ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "/tmp/probe.$format"
           done
+          status=$(curl -sSG --max-time 180 --data-urlencode 'q=Kaleth Morales De Millon a Cero' http://127.0.0.1:10000/play -o song.response -w '%{http_code}')
+          if [[ "$status" == 200 ]]; then
+            docker cp song.response api:/tmp/song.mp3
+            test "$(docker exec api ffprobe -v error -show_entries stream=codec_name -of csv=p=0 /tmp/song.mp3)" = mp3
+          else
+            cat song.response
+            if [[ "$status" != 502 || "$REQUIRE_YOUTUBE" == true ]] || ! jq -e '.error == "source_verification"' song.response >/dev/null; then failed=1; fi
+          fi
           exit "$failed"

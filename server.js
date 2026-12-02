@@ -4,8 +4,10 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
 
+import { loadCatalog } from './catalog.js';
+
 const routes = new Map([
-  ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
+  ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
 ]);
 const types = { mp3: 'audio/mpeg', mp4: 'video/mp4' };
 
@@ -25,7 +27,7 @@ function byteRange(header, size) {
   throw new MediaError(416, 'invalid_range', 'El rango solicitado está fuera del archivo.');
 }
 
-export function makeServer(store = mediaStore()) {
+export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After');
@@ -42,11 +44,11 @@ export function makeServer(store = mediaStore()) {
       }
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/health') return json(res, 200, { ok: true });
-      if (url.pathname === '/') return json(res, 200, { name: 'Yae Media API', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+      if (url.pathname === '/') return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
       const format = routes.get(url.pathname);
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
       const input = url.searchParams.get('url');
-      const id = videoId(input) ?? publicMediaUrl(input);
+      const id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));
       if (!id) throw new MediaError(400, 'invalid_url', 'Pasá un enlace de YouTube o un archivo público de un origen compatible en el parámetro url.');
       lease = store.acquire(id, format);
       res.once('close', lease.release);

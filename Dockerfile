@@ -7,7 +7,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/media/bin:${PATH}" NODE_ENV=production PORT=10000
 WORKDIR /app
-COPY --chown=node:node package.json server.js media.js ./
+COPY --chown=node:node package.json server.js media.js catalog.js ./
+COPY --chown=node:node tracks/ ./tracks/
 USER node
 EXPOSE 10000
 ENTRYPOINT ["/usr/bin/tini", "--"]

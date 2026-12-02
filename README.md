@@ -8,6 +8,7 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
+| GET | `/play?q=NOMBRE` | Busca por canción y artista, entrega MP3 directamente |
 | GET | `/mp3?url=ENLACE` | MP3 de 128 kbps, `audio/mpeg` |
 | GET | `/mp4?url=ENLACE` | Video MP4 con audio, H.264/AAC hasta 720p, `video/mp4` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
@@ -16,6 +17,20 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`) y W3C Media. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Esta opción funciona independientemente de YouTube. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
 
 Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
+
+## Play por nombre
+
+Una sola petición devuelve el audio. Cualquier bot puede usarla sin cuenta ni clave. Para probar con la melodía original incluida en este repositorio, abrí [Yae Prueba en Render](https://yae-media-api.onrender.com/play?q=Yae%20Prueba).
+
+```js
+const endpoint = new URL('/play', 'https://yae-media-api.onrender.com')
+endpoint.searchParams.set('q', args.join(' '))
+await sock.sendMessage(jid, { audio: { url: endpoint.href }, mimetype: 'audio/mpeg' })
+```
+
+Para agregar música propia o con permiso de distribución, guardá `Artista - Título.mp3` o `.wav` en `tracks/` y desplegá el commit. La búsqueda admite cambios de mayúsculas, tildes y orden de palabras. Si hay varias coincidencias, la API devuelve `409 ambiguous_query` para que el usuario precise el título. Los MP3 del catálogo se sirven directamente y los WAV se convierten en el servidor.
+
+Si la canción no está en el catálogo, el servidor busca por nombre en YouTube con yt-dlp e intenta obtener el primer resultado. Si YouTube requiere verificación, responde `502 source_verification`. Una búsqueda nunca devuelve el audio de demostración como sustituto. La API no usa intermediarios de descarga.
 
 ## Despliegue
 
