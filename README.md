@@ -1,2 +1,71 @@
-# Yae-Media-API
-API pública de descargas directas MP3 y MP4 para bots, lista para Render.
+# Yae Media API
+
+API pública para bots. Pasale el enlace de un video de YouTube y recibís el archivo listo para enviar. No requiere cuenta, API key ni proveedores externos como Stellar o Ryuzei. El servicio no aplica cuotas por usuario, IP o día.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Abrahan987/Yae-Media-API)
+
+## Endpoints
+
+| Método | Ruta | Respuesta |
+| --- | --- | --- |
+| GET | `/mp3?url=ENLACE` | MP3 de 128 kbps, `audio/mpeg` |
+| GET | `/mp4?url=ENLACE` | Video MP4 con audio, H.264/AAC hasta 720p, `video/mp4` |
+| GET | `/health` | `{"ok":true}` si la API está escuchando |
+| GET | `/` | Índice de rutas |
+
+También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
+
+## Despliegue
+
+Abrí **Deploy to Render**, elegí tu workspace y aplicá el Blueprint gratuito. Cuando Render marque el servicio como **Live**, usá la dirección HTTPS que aparece en el panel. La imagen incluye Node 24, FFmpeg y yt-dlp. No necesitás configurar claves.
+
+Con Docker en tu equipo:
+
+```sh
+docker build -t yae-media-api .
+docker run --rm -p 10000:10000 yae-media-api
+```
+
+Descargar un video de prueba del proyecto youtube-dl con el servidor local:
+
+```sh
+curl -fLG 'http://localhost:10000/mp3' --data-urlencode 'url=https://www.youtube.com/watch?v=BaW_jenozKc' -o prueba.mp3
+curl -fLG 'http://localhost:10000/mp4' --data-urlencode 'url=https://www.youtube.com/watch?v=BaW_jenozKc' -o prueba.mp4
+```
+
+## Ejemplo con Baileys
+
+Dentro de tu comando, `base` es la URL de tu servicio, `enlace` es el video de YouTube y `jid` es el chat de destino. Baileys recibe la URL de descarga directamente.
+
+```js
+async function enviarMedia(sock, jid, base, enlace, formato) {
+  const endpoint = new URL(formato === 'mp4' ? '/mp4' : '/mp3', base)
+  endpoint.searchParams.set('url', enlace)
+  const archivo = { url: endpoint.href }
+
+  if (formato === 'mp4') {
+    return sock.sendMessage(jid, { video: archivo, mimetype: 'video/mp4' })
+  }
+
+  return sock.sendMessage(jid, { audio: archivo, mimetype: 'audio/mpeg' })
+}
+```
+
+## Rendimiento y respuestas de error
+
+La primera solicitud prepara el archivo en disco y luego lo transmite por partes. El MP4 prioriza una pista que ya incluya audio para evitar conversiones, o combina pistas compatibles cuando es necesario. Las solicitudes simultáneas del mismo video y formato comparten el trabajo. La caché local conserva resultados recientes hasta 10 minutos, con un presupuesto de 256 MiB. Una descarga activa conserva su archivo hasta que termina de enviarse.
+
+Por defecto se preparan dos archivos distintos a la vez. Ajustá `MEDIA_WORKERS` según la capacidad de tu instancia. Si ambos trabajadores están ocupados podés seguir descargando archivos en caché. Una solicitud nueva recibe `503` con `Retry-After` y se puede reintentar. Cada preparación tiene un plazo de ocho minutos. El ancho de banda y el espacio disponibles dependen del host. En Render Free, un arranque en frío puede demorar la primera petición.
+
+Los errores devuelven JSON con `error` y `message`. El bot debe comprobar el estado HTTP antes de tratar el cuerpo como audio o video.
+
+| HTTP | Significado |
+| --- | --- |
+| 400 | Falta un enlace válido a un video de YouTube |
+| 416 | El rango de bytes solicitado es inválido |
+| 422 | Video privado, directo en curso, formato incompatible o video no disponible |
+| 502 | YouTube no entregó el contenido, por ejemplo si restringe la IP del host |
+| 503 | La instancia está ocupada o el disco está lleno |
+| 504 | La preparación del archivo superó el tiempo disponible |
+
+Para actualizar el extractor, cambiá `YTDLP_VERSION` en el Dockerfile y volvé a desplegar. Descargá contenido propio o que tengas permiso para reutilizar.

@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { writeFile, readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { makeServer } from '../server.js';
+import { videoId, mediaStore, MediaError, downloadArgs } from '../media.js';
+
+const run = promisify(execFile);
+const id = 'BaW_jenozKc';
+const address = 'https://youtu.be/' + id;
+
+async function serve(t, server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    const closed = once(server, 'close');
+    server.close();
+    server.closeAllConnections();
+    await closed;
+  });
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('normaliza enlaces de videos y rechaza destinos ajenos', () => {
+  for (const url of [address, 'https://music.youtube.com/watch?v=' + id, 'https://youtube.com/shorts/' + id]) {
+    assert.equal(videoId(url), id);
+  }
+  for (const url of [null, 'https://example.org/watch?v=' + id, 'https://youtube.com@localhost/' + id, 'https://www.youtube.com/playlist?list=123', 'file:///watch?v=' + id]) {
+    assert.equal(videoId(url), null);
+  }
+});
+
+test('archivos binarios, caché compartida, capacidad, rangos y errores', async t => {
+  const started = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  const bytes = Buffer.from([0x49, 0x44, 0x33, 0, 1, 2, 3, 4]);
+  let calls = 0;
+  const store = mediaStore({ workers: 1, async produce(video, format, dir) {
+    calls++;
+    started.resolve();
+    await gate.promise;
+    if (video !== id) throw new MediaError(502, 'upstream_error', 'Origen no disponible.');
+    const path = join(dir, 'media.' + format);
+    await writeFile(path, bytes);
+    return { path, size: bytes.length };
+  } });
+  const base = await serve(t, makeServer(store));
+  const query = '?url=' + encodeURIComponent(address);
+  assert.equal((await fetch(base + '/health')).status, 200);
+  assert.equal((await fetch(base + '/mp3?url=no')).status, 400);
+  const pending = fetch(base + '/mp3' + query);
+  await started.promise;
+  const duplicate = fetch(base + '/dl/ytmp3' + query);
+  const busy = await fetch(base + '/mp4' + query);
+  assert.equal(busy.status, 503);
+  assert.ok(busy.headers.get('retry-after'));
+  gate.resolve();
+  for (const result of await Promise.all([pending, duplicate])) {
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('content-type'), 'audio/mpeg');
+    assert.match(result.headers.get('content-disposition'), /\.mp3"/);
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes);
+  }
+  const range = await fetch(base + '/mp3' + query, { headers: { Range: 'bytes=1-3' } });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get('content-range'), 'bytes 1-3/8');
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()), bytes.subarray(1, 4));
+  assert.equal((await fetch(base + '/mp3' + query, { headers: { Range: 'bytes=100-' } })).status, 416);
+  assert.equal(calls, 1);
+  const head = await fetch(base + '/dl/ytmp4' + query, { method: 'HEAD' });
+  assert.equal(head.headers.get('content-type'), 'video/mp4');
+  assert.equal(await head.text(), '');
+  assert.equal(calls, 2);
+  const failed = await fetch(base + '/mp3?url=https://youtu.be/xxxxxxxxxxx');
+  assert.equal(failed.status, 502);
+  assert.equal((await failed.json()).error, 'upstream_error');
+  await fetch(base + '/mp3?url=https://youtu.be/xxxxxxxxxxx');
+  assert.equal(calls, 4);
+});
+
+test('descarga y convierte una muestra audiovisual con yt-dlp y FFmpeg', async t => {
+  for (const [binary, flag] of [['ffmpeg', '-version'], ['ffprobe', '-version'], ['yt-dlp', '--version']]) {
+    try { await run(binary, [flag]); }
+    catch (error) {
+      if (error.code !== 'ENOENT' || process.env.REQUIRE_MEDIA_TOOLS) throw error;
+      return t.skip('Requiere ' + binary);
+    }
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'yae-prueba-'));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const source = join(dir, 'fixture.mp4');
+  await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=160x90:r=12', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '1', '-c:v', 'libx264', '-c:a', 'aac', '-pix_fmt', 'yuv420p', source]);
+  const bytes = await readFile(source);
+  const origin = await serve(t, createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length });
+    res.end(bytes);
+  }));
+  const metadata = join(dir, 'fixture.json');
+  await writeFile(metadata, JSON.stringify({
+    id, title: 'Muestra generada', extractor: 'generic', extractor_key: 'Generic',
+    webpage_url: origin, formats: [{ format_id: 'fixture', url: origin + '/fixture.mp4', ext: 'mp4',
+      protocol: 'http', vcodec: 'avc1', acodec: 'mp4a', height: 90, width: 160 }]
+  }));
+  const base = await serve(t, makeServer(mediaStore({ async produce(_id, format, out) {
+    await run('yt-dlp', [...downloadArgs(format, out), '--load-info-json', metadata]);
+    const path = join(out, 'media.' + format);
+    return { path, size: (await readFile(path)).length };
+  } })));
+  for (const format of ['mp3', 'mp4']) {
+    const response = await fetch(base + '/' + format + '?url=' + encodeURIComponent(address));
+    assert.equal(response.status, 200);
+    const received = join(dir, 'received.' + format);
+    await writeFile(received, Buffer.from(await response.arrayBuffer()));
+    const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', received]);
+    const codecs = JSON.parse(probe.stdout).streams.map(stream => stream.codec_name);
+    assert.deepEqual(codecs.sort(), format === 'mp3' ? ['mp3'] : ['aac', 'h264']);
+  }
+});
