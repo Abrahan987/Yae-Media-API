@@ -20,6 +20,20 @@ jobs:
         run: docker build -t yae-media .
       - name: Comprobar endpoints y codecs con una muestra local
         run: docker run --rm -e REQUIRE_MEDIA_TOOLS=1 -v "$GITHUB_WORKSPACE/test:/app/test:ro" yae-media node --test
+      - name: Descargar MP3 y MP4 de un archivo público de MDN
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name direct -p 127.0.0.1:10000:10000 yae-media
+          trap 'docker logs direct && docker rm -f direct' EXIT
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:10000/health
+          for format in mp3 mp4; do
+            curl --fail-with-body -sSG --max-time 90 "http://127.0.0.1:10000/$format" --data-urlencode 'url=https://developer.mozilla.org/shared-assets/videos/sintel-short.mp4' -o "direct.$format" || { cat "direct.$format"; exit 1; }
+            docker cp "direct.$format" "direct:/tmp/direct.$format"
+            codecs=$(docker exec direct ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "/tmp/direct.$format" | sort | paste -sd, -)
+            echo "$format => $codecs"
+            if [[ "$format" == mp3 ]]; then test "$codecs" = mp3; else test "$codecs" = aac,h264; fi
+          done
       - name: Probar el origen YouTube
         if: github.event_name == 'push' || inputs.youtube
         env:
@@ -35,7 +49,7 @@ jobs:
             status=$(curl -sSG --max-time 180 "http://127.0.0.1:10000/$format" --data-urlencode "url=https://www.youtube.com/watch?v=YE7VzlLtp-4" -o "probe.$format" -w '%{http_code}')
             if [[ "$status" != 200 ]]; then
               cat "probe.$format"
-              if [[ "$status" == 502 && "$REQUIRE_YOUTUBE" == false ]]; then
+              if [[ "$status" == 502 && "$REQUIRE_YOUTUBE" == false ]] && jq -e '.error == "source_verification"' "probe.$format" >/dev/null; then
                 echo "::warning::YouTube no entregó la fuente para $format desde este servidor."
               else
                 failed=1

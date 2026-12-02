@@ -1,4 +1,8 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +31,68 @@ export function videoId(input) {
     else if (parts.length === 3 && ['shorts', 'live', 'embed'].includes(parts[1])) id = parts[2];
   }
   return id && validId.test(id) ? id : null;
+}
+
+const exec = promisify(execFile);
+const fileHosts = new Set(['raw.githubusercontent.com', 'upload.wikimedia.org', 'storage.googleapis.com', 'media.w3.org']);
+const filePath = /\.(?:mp[34]|m4[av]|webm|mov|mkv|wav|ogg|ogv|oga|flac)$/i;
+
+export function publicMediaUrl(input) {
+  let url;
+  try { url = new URL(input); } catch { return null; }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || !filePath.test(url.pathname)) return null;
+  const mdn = url.hostname === 'developer.mozilla.org' && url.pathname.startsWith('/shared-assets/');
+  const r2 = /^pub-[a-f0-9]{32}\.r2\.dev$/.test(url.hostname);
+  if (!mdn && !r2 && !fileHosts.has(url.hostname)) return null;
+  url.hash = '';
+  return url.href;
+}
+
+export function fileLabel(id) {
+  return id.startsWith('https:') ? createHash('sha256').update(id).digest('hex').slice(0, 20) : id;
+}
+
+async function convertPublicFile(url, format, directory, signal) {
+  const input = join(directory, 'input.bin');
+  const output = join(directory, 'media.' + format);
+  let response;
+  try {
+    response = await fetch(url, { signal, redirect: 'error' });
+  } catch (error) {
+    signal.throwIfAborted();
+    throw new MediaError(502, 'source_fetch', 'No se pudo abrir el archivo público.');
+  }
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new MediaError([401, 403, 404, 410].includes(response.status) ? 422 : 502, 'source_fetch', 'El origen no entregó el archivo.');
+  }
+  try {
+    await pipeline(response.body, createWriteStream(input, { flags: 'wx' }), { signal });
+    const reader = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp3,matroska,webm,wav,ogg,flac'];
+    const { stdout } = await exec('ffprobe', ['-v', 'error', ...reader, '-show_entries', 'stream=codec_type,codec_name,height,width,pix_fmt', '-of', 'json', input], { signal });
+    const streams = JSON.parse(stdout).streams;
+    const audio = streams.find(s => s.codec_type === 'audio');
+    const video = streams.find(s => s.codec_type === 'video');
+    if (!audio || (format === 'mp4' && !video)) throw new MediaError(422, 'missing_track', 'El archivo carece de una pista necesaria para ese formato.');
+    let options = ['-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-b:a', '128k'];
+    if (format === 'mp4') {
+      const copy = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p' && video.height <= 720 && video.width <= 1280;
+      const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', '-pix_fmt', 'yuv420p',
+        '-vf', "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"];
+      options = ['-map', '0:v:0', '-map', '0:a:0', ...(copy ? ['-c:v', 'copy'] : encode),
+        '-c:a', audio.codec_name === 'aac' ? 'copy' : 'aac', '-movflags', '+faststart'];
+    }
+    await exec('ffmpeg', ['-nostdin', '-v', 'error', ...reader, '-threads', '2', '-i', input,
+      '-map_metadata', '-1', ...options, output], { signal, killSignal: 'SIGKILL' });
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof MediaError) throw error;
+    if (error.code === 'ENOSPC' || /no space left/i.test(error.stderr ?? '')) throw new MediaError(503, 'storage_busy', 'El almacenamiento está ocupado.');
+    if (typeof error.code !== 'number') throw error;
+    throw new MediaError(422, 'invalid_media', 'El archivo no contiene audio o video compatible.');
+  } finally {
+    await rm(input, { force: true });
+  }
 }
 
 export function downloadArgs(format, directory) {
@@ -68,7 +134,10 @@ function runDownloader(args, signal) {
       signal.removeEventListener('abort', stop);
       if (signal.aborted) return reject(signal.reason);
       if (code === 0) return resolve();
-      if (/private video|video unavailable|removed|members.only|requested format is not available|age.restricted/i.test(stderr)) {
+      if (/confirm you.{0,6}re not a bot|confirm (?:that )?you are not a bot/i.test(stderr)) {
+        return reject(new MediaError(502, 'source_verification', 'YouTube exige verificación a este servidor para entregar el video.'));
+      }
+      if (/private video|video (?:is )?unavailable|removed|members.only|requested format is not available|age.restricted/i.test(stderr)) {
         return reject(new MediaError(422, 'unavailable', 'El video o formato solicitado no está disponible para descarga pública.'));
       }
       if (/no space left/i.test(stderr)) return reject(new MediaError(503, 'storage_busy', 'El almacenamiento está ocupado.'));
@@ -79,8 +148,8 @@ function runDownloader(args, signal) {
 }
 
 export async function download(id, format, directory, signal) {
-  const url = 'https://www.youtube.com/watch?v=' + id;
-  await runDownloader([...downloadArgs(format, directory), '--', url], signal);
+  if (id.startsWith('https:')) await convertPublicFile(id, format, directory, signal);
+  else await runDownloader([...downloadArgs(format, directory), '--', 'https://www.youtube.com/watch?v=' + id], signal);
   const path = join(directory, 'media.' + format);
   const file = await stat(path).catch(error => {
     if (error.code !== 'ENOENT') throw error;

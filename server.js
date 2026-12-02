@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
-import { mediaStore, MediaError, videoId } from './media.js';
+import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
 
 const routes = new Map([
   ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
@@ -42,11 +42,12 @@ export function makeServer(store = mediaStore()) {
       }
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/health') return json(res, 200, { ok: true });
-      if (url.pathname === '/') return json(res, 200, { name: 'Yae Media API', mp3: '/mp3?url=YOUTUBE_URL', mp4: '/mp4?url=YOUTUBE_URL', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+      if (url.pathname === '/') return json(res, 200, { name: 'Yae Media API', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
       const format = routes.get(url.pathname);
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
-      const id = videoId(url.searchParams.get('url'));
-      if (!id) throw new MediaError(400, 'invalid_url', 'Pasá el enlace a un video de YouTube en el parámetro url.');
+      const input = url.searchParams.get('url');
+      const id = videoId(input) ?? publicMediaUrl(input);
+      if (!id) throw new MediaError(400, 'invalid_url', 'Pasá un enlace de YouTube o un archivo público de un origen compatible en el parámetro url.');
       lease = store.acquire(id, format);
       res.once('close', lease.release);
       const file = await lease.ready;
@@ -57,7 +58,7 @@ export function makeServer(store = mediaStore()) {
       if (range) res.setHeader('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + file.size);
       res.writeHead(range ? 206 : 200, {
         'Content-Type': types[format], 'Accept-Ranges': 'bytes',
-        'Content-Disposition': 'attachment; filename="' + id + '.' + format + '"',
+        'Content-Disposition': 'attachment; filename="' + fileLabel(id) + '.' + format + '"',
         'Content-Length': range ? range.end - range.start + 1 : file.size,
         'Cache-Control': 'public, max-age=600'
       });

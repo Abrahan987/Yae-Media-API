@@ -1,6 +1,6 @@
 # Yae Media API
 
-API pública para bots. Pasale el enlace de un video de YouTube y recibís el archivo listo para enviar. No requiere cuenta, API key ni proveedores externos como Stellar o Ryuzei. El servicio no aplica cuotas por usuario, IP o día.
+API pública para bots. Pasale un enlace de YouTube o un enlace directo a un archivo público compatible y recibís el archivo listo para enviar. No requiere cuenta, API key ni proveedores externos como Stellar o Ryuzei. El servicio no aplica cuotas por usuario, IP o día.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Abrahan987/Yae-Media-API)
 
@@ -13,7 +13,9 @@ API pública para bots. Pasale el enlace de un video de YouTube y recibís el ar
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/` | Índice de rutas |
 
-También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
+También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`), W3C Media y los recursos compartidos de MDN. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Esta opción funciona independientemente de YouTube. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
+
+Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
 
 ## Despliegue
 
@@ -31,6 +33,12 @@ Descargar Big Buck Bunny, el corto abierto de Blender con el servidor local:
 ```sh
 curl -fLG 'http://localhost:10000/mp3' --data-urlencode 'url=https://www.youtube.com/watch?v=YE7VzlLtp-4' -o prueba.mp3
 curl -fLG 'http://localhost:10000/mp4' --data-urlencode 'url=https://www.youtube.com/watch?v=YE7VzlLtp-4' -o prueba.mp4
+```
+
+Con un MP4 público de Sintel (Blender Foundation), alojado por MDN:
+
+```sh
+curl -fG 'http://localhost:10000/mp3' --data-urlencode 'url=https://developer.mozilla.org/shared-assets/videos/sintel-short.mp4' -o sintel.mp3
 ```
 
 ## Ejemplo con Baileys
@@ -57,11 +65,11 @@ La primera solicitud prepara el archivo en disco y luego lo transmite por partes
 
 Por defecto se preparan dos archivos distintos a la vez. Ajustá `MEDIA_WORKERS` según la capacidad de tu instancia. Si ambos trabajadores están ocupados podés seguir descargando archivos en caché. Una solicitud nueva recibe `503` con `Retry-After` y se puede reintentar. Cada preparación tiene un plazo de ocho minutos. El ancho de banda y el espacio disponibles dependen del host. En Render Free, un arranque en frío puede demorar la primera petición.
 
-Los errores devuelven JSON con `error` y `message`. El bot debe comprobar el estado HTTP antes de tratar el cuerpo como audio o video.
+Los errores devuelven JSON con `error` y `message`. El bot debe comprobar el estado HTTP antes de tratar el cuerpo como audio o video. Si YouTube pide verificación al servidor, la API responde `502` con `source_verification`.
 
 | HTTP | Significado |
 | --- | --- |
-| 400 | Falta un enlace válido a un video de YouTube |
+| 400 | Enlace de YouTube o archivo público inválido |
 | 416 | El rango de bytes solicitado es inválido |
 | 422 | Video privado, directo en curso, formato incompatible o video no disponible |
 | 502 | YouTube no entregó el contenido, por ejemplo si restringe la IP del host |

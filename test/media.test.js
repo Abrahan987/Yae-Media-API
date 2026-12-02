@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { makeServer } from '../server.js';
-import { videoId, mediaStore, MediaError, downloadArgs } from '../media.js';
+import { videoId, publicMediaUrl, mediaStore, MediaError, downloadArgs } from '../media.js';
 
 const run = promisify(execFile);
 const id = 'BaW_jenozKc';
@@ -32,6 +32,14 @@ test('normaliza enlaces de videos y rechaza destinos ajenos', () => {
   }
   for (const url of [null, 'https://example.org/watch?v=' + id, 'https://youtube.com@localhost/' + id, 'https://www.youtube.com/playlist?list=123', 'file:///watch?v=' + id]) {
     assert.equal(videoId(url), null);
+  }
+});
+
+test('acepta archivos públicos de los hosts admitidos', () => {
+  const file = 'https://raw.githubusercontent.com/example/project/main/clip.mp4';
+  assert.equal(publicMediaUrl(file + '#ejemplo'), file);
+  for (const url of ['http://raw.githubusercontent.com/a.mp4', 'https://localhost/clip.mp4', file + '.html', 'https://raw.githubusercontent.com.ejemplo.com/a.mp4']) {
+    assert.equal(publicMediaUrl(url), null);
   }
 });
 
