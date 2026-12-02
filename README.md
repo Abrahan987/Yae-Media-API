@@ -26,11 +26,11 @@ docker build -t yae-media-api .
 docker run --rm -p 10000:10000 yae-media-api
 ```
 
-Descargar un video de prueba del proyecto youtube-dl con el servidor local:
+Descargar Big Buck Bunny, el corto abierto de Blender con el servidor local:
 
 ```sh
-curl -fLG 'http://localhost:10000/mp3' --data-urlencode 'url=https://www.youtube.com/watch?v=BaW_jenozKc' -o prueba.mp3
-curl -fLG 'http://localhost:10000/mp4' --data-urlencode 'url=https://www.youtube.com/watch?v=BaW_jenozKc' -o prueba.mp4
+curl -fLG 'http://localhost:10000/mp3' --data-urlencode 'url=https://www.youtube.com/watch?v=YE7VzlLtp-4' -o prueba.mp3
+curl -fLG 'http://localhost:10000/mp4' --data-urlencode 'url=https://www.youtube.com/watch?v=YE7VzlLtp-4' -o prueba.mp4
 ```
 
 ## Ejemplo con Baileys

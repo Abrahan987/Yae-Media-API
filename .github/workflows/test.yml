@@ -32,7 +32,7 @@ jobs:
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:10000/health
           failed=0
           for format in mp3 mp4; do
-            status=$(curl -sSG --max-time 180 "http://127.0.0.1:10000/$format" --data-urlencode "url=https://www.youtube.com/watch?v=BaW_jenozKc" -o "probe.$format" -w '%{http_code}')
+            status=$(curl -sSG --max-time 180 "http://127.0.0.1:10000/$format" --data-urlencode "url=https://www.youtube.com/watch?v=YE7VzlLtp-4" -o "probe.$format" -w '%{http_code}')
             if [[ "$status" != 200 ]]; then
               cat "probe.$format"
               if [[ "$status" == 502 && "$REQUIRE_YOUTUBE" == false ]]; then
