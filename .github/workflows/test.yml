@@ -15,21 +15,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Construir la imagen de Render
         run: docker build -t yae-media .
       - name: Comprobar endpoints y codecs con una muestra local
         run: docker run --rm -e REQUIRE_MEDIA_TOOLS=1 -v "$GITHUB_WORKSPACE/test:/app/test:ro" yae-media node --test
       - name: Probar el origen YouTube
-        if: inputs.youtube
+        if: github.event_name == 'push' || inputs.youtube
+        env:
+          REQUIRE_YOUTUBE: ${{ github.event_name == 'workflow_dispatch' }}
         shell: bash
         run: |
           set -euo pipefail
           docker run -d --name api -p 127.0.0.1:10000:10000 yae-media
           trap 'docker logs api && docker rm -f api' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:10000/health
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:10000/health
+          failed=0
           for format in mp3 mp4; do
-            curl --max-time 180 -fSG "http://127.0.0.1:10000/$format" --data-urlencode "url=https://www.youtube.com/watch?v=BaW_jenozKc" -o "probe.$format"
+            status=$(curl -sSG --max-time 180 "http://127.0.0.1:10000/$format" --data-urlencode "url=https://www.youtube.com/watch?v=BaW_jenozKc" -o "probe.$format" -w '%{http_code}')
+            if [[ "$status" != 200 ]]; then
+              cat "probe.$format"
+              if [[ "$status" == 502 && "$REQUIRE_YOUTUBE" == false ]]; then
+                echo "::warning::YouTube no entregó la fuente para $format desde este servidor."
+              else
+                failed=1
+              fi
+              continue
+            fi
             docker cp "probe.$format" "api:/tmp/probe.$format"
             docker exec api ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "/tmp/probe.$format"
           done
+          exit "$failed"
