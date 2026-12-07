@@ -159,14 +159,33 @@ async function rejectSaveTubeFile(response) {
   throw error;
 }
 
-async function writeSaveTubeBody(body, path, limit, signal, offset = 0) {
+function startTrackAttempt(parentSignal) {
+  const controller = new AbortController();
+  let timer;
+  function refresh() {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new MediaError(504, 'savetube_transfer_idle',
+      'SaveTube dejó de enviar el archivo. Probá de nuevo o elegí un video más corto.')), 30_000);
+    timer.unref?.();
+  }
+  refresh();
+  return {
+    signal: AbortSignal.any([parentSignal, controller.signal]),
+    get idle() { return controller.signal.aborted; },
+    refresh,
+    close() { clearTimeout(timer); }
+  };
+}
+
+async function writeSaveTubeBody(body, path, limit, attempt, offset = 0) {
   let bytes = offset;
   const meter = new Transform({ transform(chunk, _encoding, done) {
     bytes += chunk.length;
     if (bytes > limit) return done(new MediaError(413, 'savetube_too_large', 'El archivo de SaveTube supera el límite de tamaño.'));
+    if (chunk.length) attempt.refresh();
     done(null, chunk);
   } });
-  await pipeline(body, meter, createWriteStream(path, { flags: offset ? 'a' : 'wx' }), { signal });
+  await pipeline(body, meter, createWriteStream(path, { flags: offset ? 'a' : 'wx' }), { signal: attempt.signal });
   return bytes;
 }
 
@@ -179,64 +198,74 @@ async function saveTubeTrack(track, path, limit, signal) {
       !/^\/api\/file\/[\w-]+$/.test(url.pathname)) {
     throw new MediaError(502, 'savetube_invalid_source', 'SaveTube devolvió una dirección de archivo incompatible.');
   }
-  const response = await fetchSaveTubeFile(url, signal);
-  const rangeSize = response.status === 206 ? fullFileSize(response.headers.get('content-range')) : null;
-  if ((response.status !== 200 && !rangeSize) || !response.body) {
-    await rejectSaveTubeFile(response);
-  }
-  const type = mediaContentType(response);
-  const contentLength = Number(response.headers.get('content-length') || 0);
-  if (rangeSize && contentLength && rangeSize !== contentLength) {
-    await response.body.cancel().catch(() => {});
-    throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo con un tamaño inconsistente.');
-  }
-  const declared = rangeSize ?? contentLength;
-  if (declared > limit || (type && !/^(?:audio\/|video\/|application\/octet-stream$)/.test(type))) {
-    await response.body.cancel();
-    throw new MediaError(declared > limit ? 413 : 502, 'savetube_invalid_media', 'El archivo es demasiado grande o su formato no es compatible.');
-  }
-  let bytes;
+  let attempt = startTrackAttempt(signal);
   try {
-    bytes = await writeSaveTubeBody(response.body, path, limit, signal);
-  } catch (error) {
-    signal.throwIfAborted();
-    if (!(error instanceof TypeError)) throw error;
-    const interrupted = new MediaError(502, 'savetube_incomplete', 'Se interrumpió la descarga desde SaveTube.');
-    if (!Number.isSafeInteger(declared) || declared <= 0 || !identityEncoding(response) ||
-        response.headers.get('accept-ranges')?.toLowerCase() === 'none') throw interrupted;
-    const partial = await stat(path).catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-      return null;
-    });
-    const offset = partial?.size ?? 0;
-    if (!partial?.isFile() || !offset || offset >= declared) throw interrupted;
-    const etag = response.headers.get('etag');
-    const validator = /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag ?? '') ? etag : null;
-    const resumed = await fetchSaveTubeFile(url, signal, {
-      Range: `bytes=${offset}-`,
-      ...(validator ? { 'If-Range': validator } : {})
-    });
-    if (resumed.status !== 206 || !resumed.body) await rejectSaveTubeFile(resumed);
-    const resumedLength = resumed.headers.get('content-length');
-    const resumedType = mediaContentType(resumed);
-    if (!identityEncoding(resumed) || fullFileSize(resumed.headers.get('content-range'), offset) !== declared ||
-        (resumedLength !== null && Number(resumedLength) !== declared - offset) ||
-        (resumedType && resumedType !== type && resumedType !== 'application/octet-stream') ||
-        (validator && resumed.headers.has('etag') && resumed.headers.get('etag') !== validator)) {
-      await resumed.body.cancel().catch(() => {});
-      throw interrupted;
+    const response = await fetchSaveTubeFile(url, attempt.signal);
+    attempt.refresh();
+    const rangeSize = response.status === 206 ? fullFileSize(response.headers.get('content-range')) : null;
+    if ((response.status !== 200 && !rangeSize) || !response.body) {
+      await rejectSaveTubeFile(response);
     }
+    const type = mediaContentType(response);
+    const contentLength = Number(response.headers.get('content-length') || 0);
+    if (rangeSize && contentLength && rangeSize !== contentLength) {
+      await response.body.cancel().catch(() => {});
+      throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo con un tamaño inconsistente.');
+    }
+    const declared = rangeSize ?? contentLength;
+    if (declared > limit || (type && !/^(?:audio\/|video\/|application\/octet-stream$)/.test(type))) {
+      await response.body.cancel();
+      throw new MediaError(declared > limit ? 413 : 502, 'savetube_invalid_media', 'El archivo es demasiado grande o su formato no es compatible.');
+    }
+    let bytes;
     try {
-      await writeSaveTubeBody(resumed.body, path, declared, signal, offset);
-      bytes = (await stat(path)).size;
+      bytes = await writeSaveTubeBody(response.body, path, limit, attempt);
     } catch (error) {
       signal.throwIfAborted();
-      if (error instanceof TypeError) throw interrupted;
-      throw error;
+      if (!attempt.idle && !(error instanceof TypeError)) throw error;
+      const interrupted = attempt.idle ? attempt.signal.reason :
+        new MediaError(502, 'savetube_incomplete', 'Se interrumpió la descarga desde SaveTube.');
+      attempt.close();
+      if (!Number.isSafeInteger(declared) || declared <= 0 || !identityEncoding(response) ||
+          response.headers.get('accept-ranges')?.toLowerCase() === 'none') throw interrupted;
+      const partial = await stat(path).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+      const offset = partial?.size ?? 0;
+      if (!partial?.isFile() || !offset || offset >= declared) throw interrupted;
+      const etag = response.headers.get('etag');
+      const validator = /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag ?? '') ? etag : null;
+      attempt = startTrackAttempt(signal);
+      const resumed = await fetchSaveTubeFile(url, attempt.signal, {
+        Range: `bytes=${offset}-`,
+        ...(validator ? { 'If-Range': validator } : {})
+      });
+      attempt.refresh();
+      if (resumed.status !== 206 || !resumed.body) await rejectSaveTubeFile(resumed);
+      const resumedLength = resumed.headers.get('content-length');
+      const resumedType = mediaContentType(resumed);
+      if (!identityEncoding(resumed) || fullFileSize(resumed.headers.get('content-range'), offset) !== declared ||
+          (resumedLength !== null && Number(resumedLength) !== declared - offset) ||
+          (resumedType && resumedType !== type && resumedType !== 'application/octet-stream') ||
+          (validator && resumed.headers.has('etag') && resumed.headers.get('etag') !== validator)) {
+        await resumed.body.cancel().catch(() => {});
+        throw interrupted;
+      }
+      try {
+        await writeSaveTubeBody(resumed.body, path, declared, attempt, offset);
+        bytes = (await stat(path)).size;
+      } catch (error) {
+        attempt.signal.throwIfAborted();
+        if (error instanceof TypeError) throw interrupted;
+        throw error;
+      }
     }
-  }
-  if (!bytes || (declared && bytes !== declared)) {
-    throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo incompleto.');
+    if (!bytes || (declared && bytes !== declared)) {
+      throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo incompleto.');
+    }
+  } finally {
+    attempt.close();
   }
 }
 

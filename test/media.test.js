@@ -5,7 +5,6 @@ import { writeFile, readFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
-import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { makeServer } from '../server.js';
 import { videoId, publicMediaUrl, mediaStore, MediaError, download } from '../media.js';
@@ -14,15 +13,18 @@ const run = promisify(execFile);
 const id = 'BaW_jenozKc';
 const address = 'https://youtu.be/' + id;
 
-function interruptedBody(prefix, path) {
-  return new ReadableStream({ async start(controller) {
+function interruptedBody(prefix, path, onIdle) {
+  return new ReadableStream({ start(controller) {
     controller.enqueue(prefix);
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const size = (await stat(path).catch(() => null))?.size;
-      if (size === prefix.length) break;
-      await delay(10);
-    }
-    controller.error(new TypeError('test source socket closed'));
+    void (async () => {
+      const end = performance.now() + 2_000;
+      while ((await stat(path).catch(() => null))?.size !== prefix.length) {
+        assert.ok(performance.now() < end, 'la pista parcial no llegó al disco');
+        await new Promise(setImmediate);
+      }
+      if (onIdle) onIdle(controller);
+      else controller.error(new TypeError('test source socket closed'));
+    })().catch(error => controller.error(error));
   } });
 }
 
@@ -137,6 +139,33 @@ test('distingue rechazos, archivos temporales y rangos parciales de SaveTube', a
   assert.deepEqual(logged, cases.slice(0, -1).map(([upstream]) => ['savetube-file-status', upstream]));
 });
 
+test('interrumpe una pista inactiva antes de las cabeceras sin reenviarla', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'yae-headers-idle-'));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const started = Promise.withResolvers();
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    if (new URL(input).pathname === '/api/download') {
+      return Response.json({ ok: true, status: 'ready', formats: [
+        { ext: 'm4a', hasAudio: true, filesize: 3, downloadUrl: '/api/file/test-audio' }
+      ] });
+    }
+    requests++;
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+      started.resolve(options.signal);
+    });
+  });
+  const result = assert.rejects(download(id, 'mp3', dir, new AbortController().signal), { status: 504, code: 'savetube_transfer_idle' });
+  const signal = await started.promise;
+  t.mock.timers.tick(29_999);
+  assert.equal(signal.aborted, false);
+  t.mock.timers.tick(1);
+  await result;
+  assert.equal(requests, 1);
+});
+
 test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', async t => {
   for (const binary of ['ffmpeg', 'ffprobe']) {
     try { await run(binary, ['-version']); }
@@ -182,7 +211,12 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     if (!video && interruptAudio) {
       headers.ETag = audioTag;
       if (!options.headers.Range) {
-        const broken = interruptedBody(bytes.subarray(0, audioOffset), join(dir, 'source-audio.bin'));
+        const broken = interruptedBody(bytes.subarray(0, audioOffset), join(dir, 'source-audio.bin'),
+          interruptAudio === 'idle' ? controller => {
+            options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true });
+            t.mock.timers.tick(30_000);
+            assert.equal(options.signal.aborted, true);
+          } : null);
         return new Response(broken, { headers });
       }
       assert.equal(options.headers.Range, `bytes=${audioOffset}-`);
@@ -196,11 +230,17 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     return new Response(bytes, { status: video ? 200 : 206, headers });
   });
 
-  for (const format of ['mp3', 'mp4']) {
-    interruptAudio = format === 'mp3';
+  for (const [format, mode] of [['mp3', 'socket'], ['mp3', 'idle'], ['mp4', null]]) {
+    interruptAudio = mode;
     calls.length = 0;
     const timings = {};
-    const media = await download(id, format, dir, new AbortController().signal, timings);
+    if (mode === 'idle') t.mock.timers.enable({ apis: ['setTimeout'] });
+    let media;
+    try {
+      media = await download(id, format, dir, new AbortController().signal, timings);
+    } finally {
+      if (mode === 'idle') t.mock.timers.reset();
+    }
     assert.ok(media.size > 0);
     assert.deepEqual(Object.keys(timings), ['resolve', 'transfer', 'encode']);
     for (const duration of Object.values(timings)) assert.ok(Number.isFinite(duration) && duration >= 0);
@@ -209,5 +249,6 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', media.path]);
     const codecs = JSON.parse(probe.stdout).streams.map(stream => stream.codec_name);
     assert.deepEqual(codecs.sort(), format === 'mp3' ? ['mp3'] : ['aac', 'h264']);
+    await rm(media.path, { force: true });
   }
 });
