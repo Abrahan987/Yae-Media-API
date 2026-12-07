@@ -12,6 +12,7 @@ import { resolveSaveTube } from '../savetube.js';
 import { makeServer } from '../server.js';
 
 const id = 'a1b2c3d4e5f';
+process.env.MEDIA_PROVIDER = 'savetube';
 const shortened = encodeURIComponent(`https://youtu.be/${id}?si=shared`);
 const canonical = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
 

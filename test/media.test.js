@@ -11,6 +11,7 @@ import { videoId, publicMediaUrl, mediaStore, MediaError, download } from '../me
 
 const run = promisify(execFile);
 const id = 'BaW_jenozKc';
+process.env.MEDIA_PROVIDER = 'savetube';
 const address = 'https://youtu.be/' + id;
 
 function interruptedBody(prefix, path, onIdle) {
@@ -166,7 +167,7 @@ test('interrumpe una pista inactiva antes de las cabeceras sin reenviarla', asyn
   assert.equal(requests, 1);
 });
 
-test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', async t => {
+test('convierte pistas de SaveTube y de Prexzy a MP3 y MP4 con audio', async t => {
   for (const binary of ['ffmpeg', 'ffprobe']) {
     try { await run(binary, ['-version']); }
     catch (error) {
@@ -189,15 +190,35 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
   const audioOffset = Math.floor(audioBytes.length / 2);
   const audioTag = '"test-immutable-track"';
   let interruptAudio;
+  let useBackup = false;
 
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input);
+    if (url.origin === 'https://prexzyapis.com') {
+      assert.ok(useBackup);
+      assert.equal(url.pathname, '/download/ytdlv3');
+      assert.equal(url.searchParams.get('url'), 'https://www.youtube.com/watch?v=' + id);
+      return Response.json({ status: true, data: { id, medias: [
+        { media_type: 'audio', duration: 1, resource_proxy_url: 'https://garden-proxy.su27.net/proxy?payload=audio' },
+        { media_type: 'video', duration: 1, variants: [{ quality: 360, video_ext: 'mp4', video_codec: 'h264',
+          video_proxy_url: 'https://garden-proxy.su27.net/proxy?payload=video', video_filesize: videoBytes.length,
+          audio_proxy_url: 'https://garden-proxy.su27.net/proxy?payload=audio', audio_filesize: audioBytes.length }] }
+      ] } });
+    }
+    if (url.origin === 'https://garden-proxy.su27.net') {
+      assert.ok(useBackup);
+      assert.equal(options.redirect, 'error');
+      const isVideo = url.searchParams.get('payload') === 'video';
+      const file = isVideo ? videoBytes : audioBytes;
+      return new Response(file, { headers: { 'Content-Type': isVideo ? 'video/mp4' : 'audio/mp4', 'Content-Length': String(file.length) } });
+    }
     assert.equal(url.origin, 'https://savetube.online');
     assert.equal(options.redirect, 'error');
     calls.push(url.pathname);
     if (url.pathname === '/api/download') {
       assert.equal(options.method, 'POST');
       assert.deepEqual(JSON.parse(options.body), { url: 'https://www.youtube.com/watch?v=' + id });
+      if (useBackup) return Response.json({ ok: false, code: 'upstream_error' }, { status: 502 });
       return Response.json({ ok: true, status: 'ready', formats: [
         { ext: 'mp4', vcodec: 'avc1', height: 90, hasVideo: true, hasAudio: false,
           filesize: videoBytes.length, downloadUrl: videoRoute },
@@ -230,7 +251,9 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     return new Response(bytes, { status: video ? 200 : 206, headers });
   });
 
-  for (const [format, mode] of [['mp3', 'socket'], ['mp3', 'idle'], ['mp4', null]]) {
+  for (const [format, mode] of [['mp3', 'socket'], ['mp3', 'idle'], ['mp4', null], ['mp3', 'backup'], ['mp4', 'backup']]) {
+    useBackup = mode === 'backup';
+    process.env.MEDIA_PROVIDER = useBackup ? '' : 'savetube';
     interruptAudio = mode;
     calls.length = 0;
     const timings = {};
@@ -239,13 +262,14 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     try {
       media = await download(id, format, dir, new AbortController().signal, timings);
     } finally {
+      process.env.MEDIA_PROVIDER = 'savetube';
       if (mode === 'idle') t.mock.timers.reset();
     }
     assert.ok(media.size > 0);
-    assert.deepEqual(Object.keys(timings), ['resolve', 'transfer', 'encode']);
-    for (const duration of Object.values(timings)) assert.ok(Number.isFinite(duration) && duration >= 0);
+    assert.equal(timings.provider, useBackup ? 'prexzy' : 'savetube');
+    for (const phase of ['resolve', 'transfer', 'encode']) assert.ok(Number.isFinite(timings[phase]) && timings[phase] >= 0);
     assert.equal(calls[0], '/api/download');
-    assert.deepEqual(calls.slice(1).sort(), format === 'mp3' ? [audioRoute, audioRoute] : [audioRoute, videoRoute]);
+    assert.deepEqual(calls.slice(1).sort(), useBackup ? [] : format === 'mp3' ? [audioRoute, audioRoute] : [audioRoute, videoRoute]);
     const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', media.path]);
     const codecs = JSON.parse(probe.stdout).streams.map(stream => stream.codec_name);
     assert.deepEqual(codecs.sort(), format === 'mp3' ? ['mp3'] : ['aac', 'h264']);

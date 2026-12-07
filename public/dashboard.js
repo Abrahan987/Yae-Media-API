@@ -3,8 +3,8 @@
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
 const transferIdleTimeout = 30_000;
 const endpoints = {
-  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
-  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el video de YouTube con audio.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: 180_000 },
+  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Descarga el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
+  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Descarga el video de YouTube con audio.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: 180_000 },
   play: { path: '/play', param: 'q', label: 'Nombre de la canción o enlace', sample: 'Yae Prueba', help: 'Busca en el catálogo o pega un enlace de YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
   brat: { path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: 85_000 },
   bratv: { path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'Las palabras aparecen una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: 85_000 }
@@ -204,6 +204,8 @@ async function fetchEndpoint(path, request) {
 }
 
 function metaFor(response, start) {
+  const provider = response.headers.get('x-yae-provider');
+  const sourceName = provider === 'prexzy' ? 'Prexzy' : provider === 'savetube' ? 'SaveTube' : '';
   const cache = response.headers.get('x-yae-cache');
   const cacheText = cache === 'HIT' ? 'En caché' : cache === 'SHARED' ? 'Solicitud compartida' : '';
   const timing = response.headers.get('server-timing') || '';
@@ -213,6 +215,7 @@ function metaFor(response, start) {
   return [
     'HTTP ' + response.status,
     elapsed(performance.now() - start) + ' total',
+    sourceName,
     upstream ? 'Fuente ' + elapsed(upstream) : Number.isFinite(stages.prepare) ? 'Yae ' + elapsed(stages.prepare) : '',
     Number.isFinite(stages.encode) ? 'Conversión ' + elapsed(stages.encode) : '',
     cacheText

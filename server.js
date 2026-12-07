@@ -70,7 +70,7 @@ function preparationTiming(start, lease) {
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     let lease;
     let prepareStarted;
@@ -120,6 +120,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       if (res.destroyed) return;
       res.setHeader('Server-Timing', preparationTiming(prepareStarted, lease));
       if (lease.cache) res.setHeader('X-Yae-Cache', lease.cache);
+      if (lease.timings?.provider) res.setHeader('X-Yae-Provider', lease.timings.provider);
       let range;
       try { range = byteRange(req.headers.range, file.size); }
       catch (error) { res.setHeader('Content-Range', 'bytes */' + file.size); throw error; }

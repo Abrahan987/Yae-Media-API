@@ -1,6 +1,6 @@
 # Yae Media API
 
-API pública para bots. Pasale un enlace de YouTube o un enlace directo a un archivo público compatible y recibís el archivo listo para enviar. Yae usa SaveTube para las descargas de YouTube. Las rutas se pueden usar sin cuenta ni clave.
+API pública para bots. Pasale un enlace de YouTube o un enlace directo a un archivo público compatible y recibís el archivo listo para enviar. Para YouTube, Yae usa SaveTube y Prexzy. Las rutas se pueden usar sin cuenta ni clave.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Abrahan987/Yae-Media-API)
 
@@ -32,9 +32,11 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
 
 El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador, previsualizar el resultado y descargarlo. Se abre en `/dashboard` o desde la raíz del servicio. Podés elegir la paleta y cancelar las solicitudes en curso. El panel muestra el tiempo de espera y el progreso de transferencia cuando conoce el tamaño del archivo.
 
-## Descargas con SaveTube
+## Descargas de YouTube
 
-`/play`, `/mp3` y `/mp4` usan SaveTube automáticamente para YouTube. Cuando SaveTube devuelve pistas separadas, FFmpeg las une o convierte. La API acepta hasta 30 minutos desde SaveTube y un máximo de 40 MiB por archivo final, con caché interna y un número limitado de tareas simultáneas. Usá estas rutas para contenido que tengas permiso de descargar y distribuir.
+`/play`, `/mp3` y `/mp4` eligen automáticamente entre SaveTube y Prexzy según los resultados recientes para cada formato. Ante una respuesta lenta, una sola solicitud de respaldo puede competir con la original. La API entrega el primer archivo completo que valida y cancela la otra descarga. Cuando un proveedor devuelve pistas separadas, FFmpeg las une o convierte. Los límites son 30 minutos y 40 MiB por archivo final. Usá estas rutas para contenido que tengas permiso de descargar y distribuir.
+
+`X-Yae-Provider` indica qué proveedor entregó el archivo. Para revisar un servicio por separado, podés fijar `MEDIA_PROVIDER=savetube` o `MEDIA_PROVIDER=prexzy` en el entorno del servidor. La selección automática es la opción predeterminada.
 
 ```js
 const endpoint = new URL('/mp4', 'https://yae-media-api.onrender.com')
@@ -45,7 +47,7 @@ const video = Buffer.from(await response.arrayBuffer())
 await sock.sendMessage(jid, { video, mimetype: 'video/mp4' })
 ```
 
-SaveTube puede limitar solicitudes o indicar que el contenido no está disponible. Ante HTTP 429, respetá el tiempo de espera indicado por `Retry-After`.
+Los proveedores pueden limitar solicitudes o indicar que el contenido no está disponible. Yae deja descansar a cada proveedor según su `Retry-After`. Si recibís HTTP 429 en la API, respetá el tiempo de espera indicado.
 
 En Render Free, el primer acceso después de un periodo de inactividad puede demorar cerca de un minuto mientras arranca el servicio. A esa espera se suma la preparación del archivo. Si SaveTube tarda, probá con un enlace directo a un vídeo corto para verificar la descarga.
 
@@ -61,7 +63,7 @@ await sock.sendMessage(jid, { audio: { url: endpoint.href }, mimetype: 'audio/mp
 
 Para agregar música propia o con permiso de distribución, guardá `Artista - Título.mp3` o `.wav` en `tracks/` y desplegá el commit. La búsqueda admite cambios de mayúsculas, tildes y orden de palabras. Si hay varias coincidencias, la API devuelve `409 ambiguous_query` para que el usuario precise el título. Los MP3 del catálogo se sirven directamente y los WAV se convierten en el servidor.
 
-Si la canción no está en el catálogo, yt-dlp busca el primer resultado por título y la API le pasa ese enlace a SaveTube. Si la búsqueda por nombre falla, podés pasar el enlace de YouTube directamente.
+Si la canción no está en el catálogo, yt-dlp busca el primer resultado por título y la API descarga ese enlace con un proveedor disponible. Si la búsqueda por nombre falla, podés pasar el enlace de YouTube directamente.
 
 ## Despliegue
 
