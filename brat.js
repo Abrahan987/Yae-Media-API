@@ -152,7 +152,7 @@ async function render(text, format) {
             throw failed.reason;
         const output = format === 'mp4' ? 'brat.mp4' : 'brat.webp';
         const common = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-filter_threads', '1',
-            '-f', 'lavfi', '-i', 'color=c=0x8ACE00:s=512x512:r=10', '-vf', filters.join(','),
+            '-f', 'lavfi', '-i', 'color=c=white:s=512x512:r=10', '-vf', filters.join(','),
             '-frames:v', format === 'static' ? '1' : String(finalFrame + 10), '-an', '-threads', '1'];
         const encode = (quality) => runFfmpeg([...common, ...(format === 'mp4'
                 ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
