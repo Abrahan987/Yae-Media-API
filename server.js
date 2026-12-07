@@ -22,7 +22,9 @@ const dashboardFiles = new Map([
   ['/dashboard', ['dashboard.html', 'text/html; charset=utf-8']],
   ['/dashboard/', ['dashboard.html', 'text/html; charset=utf-8']],
   ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
-  ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']]
+  ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/yae-cover.webp', ['yae-cover.webp', 'image/webp']],
+  ['/yae-detail.webp', ['yae-detail.webp', 'image/webp']]
 ]);
 const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -57,9 +59,10 @@ function byteRange(header, size) {
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, X-Yae-Cache');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     let lease;
+    let prepareStarted;
     try {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range' });
@@ -99,10 +102,13 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       const input = url.searchParams.get('url');
       const id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));
       if (!id) throw new MediaError(400, 'invalid_url', 'Pasá un enlace o ID de YouTube, o un archivo público de un origen compatible.');
+      prepareStarted = performance.now();
       lease = store.acquire(id, format);
       res.once('close', lease.release);
       const file = await lease.ready;
       if (res.destroyed) return;
+      res.setHeader('Server-Timing', 'prepare;dur=' + (performance.now() - prepareStarted).toFixed(1));
+      if (lease.cache) res.setHeader('X-Yae-Cache', lease.cache);
       let range;
       try { range = byteRange(req.headers.range, file.size); }
       catch (error) { res.setHeader('Content-Range', 'bytes */' + file.size); throw error; }
@@ -117,6 +123,9 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       await pipeline(createReadStream(file.path, range ?? {}), res);
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
+      if (prepareStarted !== undefined && !res.hasHeader('Server-Timing')) {
+        res.setHeader('Server-Timing', 'prepare;dur=' + (performance.now() - prepareStarted).toFixed(1));
+      }
       if (error.status === 429 && Number.isSafeInteger(error.retryAfter)) {
         res.setHeader('Retry-After', String(error.retryAfter));
       } else if (error.status === 503 || (error.status === 429 && error.code === 'BUSY')) {

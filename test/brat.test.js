@@ -51,6 +51,12 @@ test('dashboard y recursos, con índice JSON para clientes de la API', async () 
   const script = await request('/dashboard.js', { method: 'HEAD' });
   assert.match(script.headers['content-type'], /javascript/);
   assert.equal(script.body.length, 0);
+  for (const path of ['/yae-cover.webp', '/yae-detail.webp']) {
+    const art = await request(path);
+    assert.equal(art.status, 200);
+    assert.equal(art.headers['content-type'], 'image/webp');
+    assert.equal(art.body.toString('ascii', 8, 12), 'WEBP');
+  }
   assert.deepEqual(JSON.parse((await request('/health')).body), { ok: true });
 });
 

@@ -30,7 +30,7 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
   --data-urlencode 'text=hola Yae' -o bratv.webp
 ```
 
-El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador y descargar el resultado. Se abre en `/dashboard` o desde la raíz del servicio.
+El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador, previsualizar el resultado y descargarlo. Se abre en `/dashboard` o desde la raíz del servicio. Podés elegir la paleta y cancelar las solicitudes en curso. El panel muestra el tiempo de espera y el progreso de transferencia cuando conoce el tamaño del archivo.
 
 ## Descargas con SaveTube
 
@@ -46,6 +46,8 @@ await sock.sendMessage(jid, { video, mimetype: 'video/mp4' })
 ```
 
 SaveTube puede limitar solicitudes o indicar que el contenido no está disponible. Ante HTTP 429, respetá el tiempo de espera indicado por `Retry-After`.
+
+En Render Free, el primer acceso después de un periodo de inactividad puede demorar cerca de un minuto mientras arranca el servicio. A esa espera se suma la preparación del archivo. Si SaveTube tarda, probá con un enlace directo a un vídeo corto para verificar la descarga.
 
 ## Play por nombre
 

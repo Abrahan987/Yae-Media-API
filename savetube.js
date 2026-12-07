@@ -67,7 +67,9 @@ function selectTracks(formats, format) {
     }))
     .filter(item => item.hasAudio || item.audio);
   const preferred = videoChoices.filter(item => item.height <= 480);
-  const quality = preferred.length ? preferred : videoChoices;
+  const bestHeight = preferred.reduce((height, item) => Math.max(height, item.height), 0);
+  const compatible = preferred.filter(item => item.height >= Math.min(bestHeight, 360) && videoRank(item) === 0);
+  const quality = compatible.length ? compatible : preferred.length ? preferred : videoChoices;
   const direction = preferred.length ? -1 : 1;
   const video = quality.sort((a, b) => direction * (a.height - b.height) ||
     videoRank(a) - videoRank(b) || Number(b.hasAudio) - Number(a.hasAudio) ||
@@ -137,6 +139,7 @@ export async function resolveSaveTube(id, format, signal, { fetchImpl = fetch, w
     throw new MediaError(400, 'savetube_input', 'El vídeo o formato de SaveTube es inválido.');
   }
   const timeout = AbortSignal.timeout(resolveTimeout);
+  const end = performance.now() + resolveTimeout;
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const request = async (url, body) => {
     const headers = { Accept: 'application/json' };
@@ -166,15 +169,15 @@ export async function resolveSaveTube(id, format, signal, { fetchImpl = fetch, w
         throw new MediaError(502, 'savetube_bad_response', 'SaveTube no devolvió un identificador de trabajo válido.');
       }
       const jobUrl = base + '/api/jobs/' + job;
-      const end = Date.now() + resolveTimeout;
       let pause = 2_000;
       let limited = false;
       for (let attempt = 0; attempt < maxPolls; attempt++) {
+        if (performance.now() + pause >= end) break;
         await wait(pause, requestSignal);
         ({ response, data } = await request(jobUrl));
         if (response.status === 429 || data?.code === 'rate_limited') {
           const retry = retrySeconds(response) * 1000;
-          if (limited || Date.now() + retry >= end) throw providerError(response, data);
+          if (limited || performance.now() + retry >= end) throw providerError(response, data);
           limited = true;
           pause = retry;
           continue;

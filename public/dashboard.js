@@ -2,32 +2,90 @@
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
 const endpoints = {
-  brat: { path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'Escribe el texto que aparecerá en el sticker.', limit: 160, file: 'brat.webp', mime: 'image/webp' },
-  bratv: { path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'Las palabras aparecen una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp' },
-  play: { path: '/play', param: 'q', label: 'Nombre de la canción o enlace', sample: 'Yae Prueba', help: 'Busca en el catálogo o usa SaveTube para un vídeo de YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg' },
-  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Pega un enlace de YouTube para descargar el audio con SaveTube.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg' },
-  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Pega un enlace de YouTube para descargar el vídeo con audio usando SaveTube.', limit: 500, file: 'yae.mp4', mime: 'video/mp4' }
+  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
+  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el video de YouTube con audio.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: 180_000 },
+  play: { path: '/play', param: 'q', label: 'Nombre de la canción o enlace', sample: 'Yae Prueba', help: 'Busca en el catálogo o pega un enlace de YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
+  brat: { path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: 85_000 },
+  bratv: { path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'Las palabras aparecen una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: 85_000 }
 };
+const themes = {
+  night: { label: 'Noche', background: '#100d18' },
+  sakura: { label: 'Sakura', background: '#f8eff5' },
+  jade: { label: 'Jade', background: '#0e1717' }
+};
+const sizes = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
 
 const byId = id => document.getElementById(id);
 const form = byId('request-form');
 const input = byId('parameter');
 const routeButtons = [...document.querySelectorAll('#routes [data-route]')];
+const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
+const themeColor = document.querySelector('meta[name="theme-color"]');
 const exampleButton = byId('example');
 const sendButton = byId('send-request');
+const cancelButton = byId('cancel-request');
+const clearButton = byId('reset-request');
 const preview = byId('response-preview');
 const download = byId('response-download');
 const result = byId('result');
 const message = byId('response-message');
 const responseMeta = byId('response-meta');
-let selected = 'brat';
+const progress = byId('response-progress');
+const progressStage = byId('progress-stage');
+const progressTime = byId('progress-time');
+const progressWaiting = byId('progress-indeterminate');
+const progressBar = byId('progress-determinate');
+const progressBytes = byId('progress-bytes');
+const healthBadge = byId('health-badge');
+const healthLabel = byId('health-label');
+const healthTime = byId('health-time');
+const refreshButton = byId('refresh-health');
+let selected = 'mp3';
 let pending;
+let healthRequest;
 let objectUrl;
+
+function setTheme(key) {
+  if (!Object.hasOwn(themes, key)) return;
+  const theme = themes[key];
+  document.documentElement.dataset.theme = key;
+  themeColor.content = theme.background;
+  byId('theme-name').textContent = theme.label;
+  for (const button of themeButtons) button.setAttribute('aria-pressed', String(button.dataset.themeChoice === key));
+}
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    const key = button.dataset.themeChoice;
+    setTheme(key);
+    try { localStorage.setItem('yae-dashboard-theme', key); } catch {}
+  });
+}
+try { setTheme(localStorage.getItem('yae-dashboard-theme') ?? 'night'); } catch {}
+
+function elapsed(ms) {
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return minutes ? minutes + ' min ' + seconds % 60 + ' s' : seconds + ' s';
+}
+
+function fileSize(bytes) {
+  return bytes >= 1024 ** 2
+    ? sizes.format(bytes / 1024 ** 2) + ' MiB'
+    : sizes.format(bytes / 1024) + ' KiB';
+}
 
 function setResult(state, description, meta = '') {
   result.dataset.state = state;
   message.textContent = description;
   responseMeta.textContent = meta;
+}
+
+function setBusy(active) {
+  sendButton.disabled = active;
+  cancelButton.hidden = !active;
+  clearButton.hidden = active;
+  progress.hidden = !active;
 }
 
 function disposePreview() {
@@ -38,28 +96,33 @@ function disposePreview() {
   objectUrl = undefined;
 }
 
-function resetRequest() {
-  if (pending) pending.abort();
+function clearPending() {
+  const request = pending;
   pending = undefined;
-  sendButton.disabled = false;
-  result.removeAttribute('aria-busy');
+  if (request) request.controller.abort();
+  setBusy(false);
+}
+
+function resetRequest() {
+  clearPending();
   disposePreview();
   setResult('empty', 'Envía una solicitud para ver el resultado.');
 }
 
 function selectRoute(key) {
+  if (!Object.hasOwn(endpoints, key)) return;
   const endpoint = endpoints[key];
-  if (!endpoint) return;
+  const sameParameter = endpoint.param === endpoints[selected].param;
   selected = key;
   resetRequest();
   for (const button of routeButtons) button.setAttribute('aria-pressed', String(button.dataset.route === key));
   byId('current-endpoint').textContent = endpoint.path;
   byId('parameter-label').textContent = endpoint.label;
   byId('parameter-help').textContent = endpoint.help;
-  input.value = '';
-  input.placeholder = endpoint.param === 'url' ? 'https://ejemplo.com/video.mp4' : endpoint.sample;
+  if (!sameParameter) input.value = '';
+  input.placeholder = endpoint.param === 'url' ? 'https://youtu.be/…' : endpoint.sample;
+  input.inputMode = endpoint.param === 'url' ? 'url' : 'text';
   input.maxLength = endpoint.limit;
-  exampleButton.hidden = !endpoint.sample;
 }
 
 function showFile(blob, type, endpoint) {
@@ -73,6 +136,7 @@ function showFile(blob, type, endpoint) {
     const player = document.createElement(type.startsWith('audio/') ? 'audio' : 'video');
     player.controls = true;
     player.preload = 'metadata';
+    player.playsInline = true;
     player.src = objectUrl;
     preview.append(player);
   }
@@ -81,93 +145,192 @@ function showFile(blob, type, endpoint) {
   download.hidden = false;
 }
 
+function retryDelay(response) {
+  const value = response.headers.get('retry-after');
+  if (!value) return '';
+  const seconds = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? 'Puedes reintentar en ' + elapsed(seconds * 1000) + '.' : '';
+}
+
 async function readError(response) {
-  const fallback = `La solicitud devolvió HTTP ${response.status}.`;
-  if (!response.headers.get('content-type')?.includes('json')) return fallback;
-  const body = await response.json().catch(() => null);
-  const detail = [body?.message, body?.error, body?.error?.message].find(value => typeof value === 'string' && value.trim());
-  return detail || fallback;
+  const fallback = response.status === 502 || response.status === 503 || response.status === 504
+    ? 'El servicio tardó demasiado o no está disponible por ahora.'
+    : 'La solicitud devolvió HTTP ' + response.status + '.';
+  const body = response.headers.get('content-type')?.includes('json')
+    ? await response.json().catch(() => null)
+    : null;
+  const detail = [body?.message, body?.error?.message, body?.error].find(value => typeof value === 'string' && value.trim());
+  return [detail || fallback, retryDelay(response)].filter(Boolean).join(' ');
 }
 
 function metaFor(response, start) {
-  const time = Math.round(performance.now() - start);
-  const cache = response.headers.get('x-yae-cache') || response.headers.get('x-cache');
-  return [`HTTP ${response.status}`, `${time} ms`, cache === 'HIT' ? 'En caché' : ''].filter(Boolean).join(' · ');
+  const cache = response.headers.get('x-yae-cache');
+  const cacheText = cache === 'HIT' ? 'En caché' : cache === 'SHARED' ? 'Solicitud compartida' : '';
+  const preparation = /\bprepare\s*;\s*dur=(\d+(?:\.\d+)?)/i.exec(response.headers.get('server-timing') || '');
+  return [
+    'HTTP ' + response.status,
+    elapsed(performance.now() - start) + ' total',
+    preparation ? 'Yae ' + elapsed(Number(preparation[1])) : '',
+    cacheText
+  ].filter(Boolean).join(' · ');
+}
+
+function showWaiting(request) {
+  progressStage.textContent = 'Esperando al servidor';
+  progressWaiting.hidden = false;
+  progressBar.hidden = true;
+  progressBytes.hidden = true;
+  function tick() {
+    if (pending !== request) return;
+    const time = performance.now() - request.start;
+    progressTime.textContent = time < 1000 ? '0 s' : elapsed(time);
+    if (request.receiving) return;
+    const text = time >= 15_000
+      ? 'Seguimos esperando. Si el servicio estaba inactivo, reactivarlo puede tardar.'
+      : 'La API está preparando la respuesta.';
+    if (message.textContent !== text) message.textContent = text;
+  }
+  tick();
+  return setInterval(tick, 1000);
+}
+
+async function receiveFile(response, type, request) {
+  request.receiving = true;
+  progressStage.textContent = 'Recibiendo el archivo';
+  message.textContent = 'La API respondió. Descargando el archivo…';
+  const encoding = response.headers.get('content-encoding');
+  const total = encoding && encoding !== 'identity' ? 0 : Number(response.headers.get('content-length'));
+  if (!Number.isSafeInteger(total) || total <= 0 || !response.body) return response.blob();
+
+  progressWaiting.hidden = true;
+  progressBar.max = total;
+  progressBar.value = 0;
+  progressBar.hidden = false;
+  progressBytes.hidden = false;
+  progressBytes.textContent = '0 / ' + fileSize(total);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  let lastPaint = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      const now = performance.now();
+      if (pending === request && (received >= total || now - lastPaint >= 100)) {
+        progressBar.value = Math.min(received, total);
+        progressBytes.textContent = fileSize(received) + ' / ' + fileSize(total);
+        lastPaint = now;
+      }
+    }
+  } finally { reader.releaseLock(); }
+  return new Blob(chunks, { type });
 }
 
 for (const button of routeButtons) button.addEventListener('click', () => selectRoute(button.dataset.route));
 exampleButton.addEventListener('click', () => { input.value = endpoints[selected].sample; input.focus(); });
-byId('reset-request').addEventListener('click', () => { form.reset(); resetRequest(); input.focus(); });
+clearButton.addEventListener('click', () => { form.reset(); resetRequest(); input.focus(); });
+cancelButton.addEventListener('click', () => {
+  clearPending();
+  setResult('cancelled', 'Solicitud cancelada. Puedes volver a enviarla.');
+  sendButton.focus();
+});
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (pending) return;
   const value = input.value.trim();
   if (!value) { setResult('error', 'Escribe un valor para probar el endpoint.'); return; }
   const endpoint = endpoints[selected];
   resetRequest();
-  const request = new AbortController();
+  const request = { controller: new AbortController(), start: performance.now(), receiving: false };
   pending = request;
-  const timer = setTimeout(() => request.abort(), 90_000);
-  sendButton.disabled = true;
-  result.setAttribute('aria-busy', 'true');
-  setResult('loading', 'Esperando la respuesta de Yae…');
-  const start = performance.now();
+  setBusy(true);
+  setResult('loading', 'La API está preparando la respuesta.');
+  const tick = showWaiting(request);
+  const timeout = setTimeout(() => request.controller.abort(new DOMException('Tiempo máximo de espera', 'TimeoutError')), endpoint.timeout);
   try {
     const params = new URLSearchParams({ [endpoint.param]: value });
-    const response = await fetch(`${endpoint.path}?${params}`, { signal: request.signal, cache: 'no-store' });
+    const response = await fetch(endpoint.path + '?' + params, { signal: request.controller.signal, cache: 'no-store' });
+    if (pending !== request) return;
     if (!response.ok) {
       const detail = await readError(response);
-      if (pending === request) setResult('error', detail, metaFor(response, start));
+      if (pending === request) setResult('error', detail, metaFor(response, request.start));
       return;
     }
     const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
-    const blob = await response.blob();
-    if (pending !== request) return;
-    if (!blob.size || type.includes('json') || type.startsWith('text/')) {
-      setResult('error', 'El servicio respondió sin devolver el archivo.', metaFor(response, start));
+    if (type.includes('json') || type.startsWith('text/')) {
+      await response.body?.cancel();
+      if (pending === request) setResult('error', 'El servicio respondió sin devolver el archivo.', metaFor(response, request.start));
       return;
     }
     const previewType = /^(image|audio|video)\//.test(type) ? type : endpoint.mime;
+    const blob = await receiveFile(response, previewType, request);
+    if (pending !== request) return;
+    if (!blob.size) {
+      setResult('error', 'El archivo recibido está vacío.', metaFor(response, request.start));
+      return;
+    }
     showFile(blob.type === previewType ? blob : blob.slice(0, blob.size, previewType), previewType, endpoint);
-    const size = new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(blob.size / 1024);
-    setResult('success', `Archivo listo para descargar · ${size} KB`, metaFor(response, start));
+    setResult('success', 'Archivo listo · ' + fileSize(blob.size), metaFor(response, request.start));
   } catch (error) {
     if (pending !== request) return;
-    setResult('error', error.name === 'AbortError' ? 'La solicitud tardó demasiado. Intenta otra vez.' : 'No se pudo conectar con la API.');
+    const timedOut = request.controller.signal.reason?.name === 'TimeoutError' || error.name === 'TimeoutError';
+    const text = timedOut
+      ? request.receiving ? 'La descarga no terminó dentro del tiempo de espera.' : 'El servidor no respondió dentro del tiempo de espera.'
+      : request.receiving ? 'Se interrumpió la descarga del archivo.' : 'No se pudo conectar con la API.';
+    setResult('error', text, elapsed(performance.now() - request.start) + ' total');
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timeout);
+    clearInterval(tick);
     if (pending === request) {
       pending = undefined;
-      result.removeAttribute('aria-busy');
-      sendButton.disabled = false;
+      setBusy(false);
     }
   }
 });
 
 async function refreshHealth() {
-  const trigger = byId('refresh-health');
-  const badge = byId('health-badge');
-  const label = byId('health-label');
-  const info = byId('health-time');
-  trigger.disabled = true;
-  badge.dataset.state = 'pending';
-  label.textContent = 'Comprobando estado';
+  if (healthRequest) return;
+  const controller = new AbortController();
+  healthRequest = controller;
+  refreshButton.disabled = true;
+  healthBadge.dataset.state = 'pending';
+  healthLabel.textContent = 'Comprobando API';
+  healthTime.textContent = '';
   const start = performance.now();
+  const slow = setTimeout(() => { if (healthRequest === controller) healthLabel.textContent = 'Esperando a la API'; }, 6000);
+  const deadline = setTimeout(() => controller.abort(), 70_000);
   try {
-    const response = await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
+    const response = await fetch('/health', { cache: 'no-store', signal: controller.signal });
     const status = await response.json();
     if (!response.ok || status.ok !== true) throw new Error('unavailable');
-    badge.dataset.state = 'ready';
-    label.textContent = 'API operativa';
-    info.textContent = `/health · ${Math.round(performance.now() - start)} ms`;
+    if (healthRequest !== controller) return;
+    healthBadge.dataset.state = 'ready';
+    healthLabel.textContent = 'API operativa';
+    healthTime.textContent = elapsed(performance.now() - start);
   } catch {
-    badge.dataset.state = 'offline';
-    label.textContent = 'Estado no disponible';
-    info.textContent = 'Consulta a /health';
-  } finally { trigger.disabled = false; }
+    if (healthRequest !== controller) return;
+    healthBadge.dataset.state = 'offline';
+    healthLabel.textContent = 'Sin respuesta';
+  } finally {
+    clearTimeout(slow);
+    clearTimeout(deadline);
+    if (healthRequest === controller) {
+      healthRequest = undefined;
+      refreshButton.disabled = false;
+    }
+  }
 }
 
-byId('refresh-health').addEventListener('click', refreshHealth);
-window.addEventListener('pagehide', resetRequest);
-selectRoute('brat');
+refreshButton.addEventListener('click', refreshHealth);
+window.addEventListener('pagehide', () => {
+  resetRequest();
+  healthRequest?.abort();
+  healthRequest = undefined;
+});
+window.addEventListener('pageshow', event => { if (event.persisted) void refreshHealth(); });
+selectRoute('mp3');
 void refreshHealth();

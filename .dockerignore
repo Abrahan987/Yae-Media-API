@@ -9,6 +9,8 @@
 !public/dashboard.html
 !public/dashboard.css
 !public/dashboard.js
+!public/yae-cover.webp
+!public/yae-detail.webp
 !tracks/
 !tracks/*.mp3
 !tracks/*.wav
