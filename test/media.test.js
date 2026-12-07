@@ -90,6 +90,40 @@ test('archivos binarios, caché compartida, capacidad, rangos y errores', async 
   assert.equal(calls, 4);
 });
 
+test('distingue rechazos, archivos temporales y rangos parciales de SaveTube', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'yae-status-'));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const cases = [
+    [401, 502, 'savetube_file_access'],
+    [403, 502, 'savetube_file_access'],
+    [404, 502, 'savetube_file_unavailable'],
+    [410, 502, 'savetube_file_unavailable'],
+    [429, 429, 'savetube_download', { 'Retry-After': '27' }],
+    [502, 502, 'savetube_download'],
+    [206, 502, 'savetube_incomplete', { 'Content-Range': 'bytes 0-2/6', 'Content-Length': '3' }],
+    [206, 502, 'savetube_incomplete', { 'Content-Range': 'bytes 0-2/3', 'Content-Length': '4' }]
+  ];
+  let status;
+  let headers;
+  t.mock.method(globalThis, 'fetch', async input => {
+    if (new URL(input).pathname === '/api/download') {
+      return Response.json({ ok: true, status: 'ready', formats: [
+        { ext: 'm4a', hasAudio: true, filesize: 3, downloadUrl: '/api/file/test-audio' }
+      ] });
+    }
+    return new Response('abc', { status, headers });
+  });
+  for (const [upstream, expectedStatus, code, responseHeaders] of cases) {
+    status = upstream;
+    headers = responseHeaders;
+    await assert.rejects(download(id, 'mp3', dir, new AbortController().signal), error =>
+      error.status === expectedStatus && error.code === code && (status !== 429 || error.retryAfter === 27));
+  }
+  const logged = warnings.mock.calls.map(call => call.arguments);
+  assert.deepEqual(logged, cases.slice(0, -1).map(([upstream]) => ['savetube-file-status', upstream]));
+});
+
 test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', async t => {
   for (const binary of ['ffmpeg', 'ffprobe']) {
     try { await run(binary, ['-version']); }
@@ -128,9 +162,9 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     assert.ok(url.pathname === videoRoute || url.pathname === audioRoute, 'ruta de medios inesperada');
     const video = url.pathname === videoRoute;
     const bytes = video ? videoBytes : audioBytes;
-    return new Response(bytes, { headers: {
-      'Content-Type': video ? 'video/mp4' : 'audio/mp4', 'Content-Length': String(bytes.length)
-    } });
+    const headers = { 'Content-Type': video ? 'video/mp4' : 'audio/mp4', 'Content-Length': String(bytes.length) };
+    if (!video) headers['Content-Range'] = `bytes 0-${bytes.length - 1}/${bytes.length}`;
+    return new Response(bytes, { status: video ? 200 : 206, headers });
   });
 
   for (const format of ['mp3', 'mp4']) {

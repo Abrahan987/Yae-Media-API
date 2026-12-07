@@ -122,6 +122,13 @@ async function saveTubeSearch(query, signal) {
   }
 }
 
+function fullFileSize(header) {
+  const match = /^bytes 0-(\d+)\/(\d+)$/i.exec(header ?? '');
+  if (!match) return null;
+  const size = Number(match[2]);
+  return Number.isSafeInteger(size) && size > 0 && Number(match[1]) === size - 1 ? size : null;
+}
+
 async function saveTubeTrack(track, path, limit, signal) {
   const url = track.url;
   if (!(url instanceof URL) || url.origin !== 'https://savetube.online' || url.username || url.password ||
@@ -129,12 +136,25 @@ async function saveTubeTrack(track, path, limit, signal) {
     throw new MediaError(502, 'savetube_invalid_source', 'SaveTube devolvió una dirección de archivo incompatible.');
   }
   // The observed file route streams the media directly. Do not follow redirects to an unvalidated origin.
-  const response = await fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity' } }).catch(() => {
+  const response = await fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity' } }).catch(error => {
     signal.throwIfAborted();
+    const code = error.cause?.code;
+    if (typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)) console.warn('savetube-file-network', code);
     throw new MediaError(502, 'savetube_download', 'No se pudo conectar con el archivo de SaveTube.');
   });
-  if (response.status !== 200 || !response.body) {
-    await response.body?.cancel();
+  const rangeSize = response.status === 206 ? fullFileSize(response.headers.get('content-range')) : null;
+  if ((response.status !== 200 && !rangeSize) || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    console.warn('savetube-file-status', response.status);
+    if (response.status === 401 || response.status === 403) {
+      throw new MediaError(502, 'savetube_file_access', 'SaveTube no autorizó la entrega del archivo desde este servidor.');
+    }
+    if (response.status === 404 || response.status === 410) {
+      throw new MediaError(502, 'savetube_file_unavailable', 'El archivo temporal de SaveTube ya no está disponible. Reintentá en unos segundos.');
+    }
+    if (response.status === 206) {
+      throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó una respuesta parcial en lugar del archivo completo.');
+    }
     const error = new MediaError(response.status === 429 ? 429 : 502, 'savetube_download', 'SaveTube no pudo entregar el archivo.');
     if (response.status === 429) {
       const retry = Number(response.headers.get('retry-after'));
@@ -143,7 +163,12 @@ async function saveTubeTrack(track, path, limit, signal) {
     throw error;
   }
   const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-  const declared = Number(response.headers.get('content-length') || 0);
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (rangeSize && contentLength && rangeSize !== contentLength) {
+    await response.body.cancel().catch(() => {});
+    throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo con un tamaño inconsistente.');
+  }
+  const declared = rangeSize ?? contentLength;
   if (declared > limit || (type && !/^(?:audio\/|video\/|application\/octet-stream$)/.test(type))) {
     await response.body.cancel();
     throw new MediaError(declared > limit ? 413 : 502, 'savetube_invalid_media', 'El archivo es demasiado grande o su formato no es compatible.');
