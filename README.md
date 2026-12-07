@@ -34,6 +34,34 @@ El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador y de
 
 ## Play por nombre
 
+### Fuente SaveTube para el bot Yae
+
+La integración de SaveTube se activa con `provider=savetube` en las rutas existentes. Enviá la variable privada `SAVETUBE_ACCESS_KEY` en la cabecera `x-yae-savetube-key`. El Blueprint de Render puede generar la clave y está disponible en **Environment** del servicio. Configurá el mismo valor como secreto en el alojamiento de Yae.
+
+| Ruta GET | Entrada | Salida |
+| --- | --- | --- |
+| `/play?provider=savetube&q=...` | Nombre o enlace de YouTube | MP3 |
+| `/mp3?provider=savetube&url=...` | Enlace de YouTube | MP3 |
+| `/mp4?provider=savetube&url=...` | Enlace de YouTube | MP4 con audio |
+
+También funcionan `/dl/ytmp3` y `/dl/ytmp4`. El catálogo local y los enlaces directos de orígenes admitidos conservan su resolución. Para títulos ajenos al catálogo, Yae hace una búsqueda pública antes de enviar el enlace a SaveTube. Cuando SaveTube devuelve pistas separadas, FFmpeg las une o convierte. Acepta hasta 30 minutos desde SaveTube y un máximo de 40 MiB por archivo final. Usa archivos temporales, caché interna y un número limitado de tareas simultáneas.
+
+```js
+const endpoint = new URL('/mp4', 'https://yae-media-api.onrender.com')
+endpoint.searchParams.set('provider', 'savetube')
+endpoint.searchParams.set('url', enlace)
+const response = await fetch(endpoint, {
+  headers: { 'x-yae-savetube-key': process.env.SAVETUBE_ACCESS_KEY }
+})
+if (!response.ok) throw new Error(`Yae Media API respondió ${response.status}`)
+const video = Buffer.from(await response.arrayBuffer())
+await sock.sendMessage(jid, { video, mimetype: 'video/mp4' })
+```
+
+La clave se usa entre Yae y su API. Las solicitudes a SaveTube llevan solo el enlace público. Las respuestas de SaveTube pueden presentar límites de velocidad, enlaces caducados o formatos no disponibles. Ante HTTP 429, el bot debe esperar el tiempo de `Retry-After`.
+
+### Catálogo y búsqueda normal
+
 Una sola petición devuelve el audio. Cualquier bot puede usarla sin cuenta ni clave. Para probar con la melodía original incluida en este repositorio, abrí [Yae Prueba en Render](https://yae-media-api.onrender.com/play?q=Yae%20Prueba).
 
 ```js

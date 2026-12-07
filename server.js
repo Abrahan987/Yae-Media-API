@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -54,7 +55,21 @@ function byteRange(header, size) {
   throw new MediaError(416, 'invalid_range', 'El rango solicitado está fuera del archivo.');
 }
 
+function hashAccessKey(key) {
+  return createHash('sha256').update(key, 'utf8').digest();
+}
+
+function authorizeSaveTube(req, accessKeyHash) {
+  if (!accessKeyHash) throw new MediaError(503, 'savetube_disabled', 'SaveTube no está configurado para Yae.');
+  const candidate = req.headers['x-yae-savetube-key'];
+  if (typeof candidate !== 'string' || !timingSafeEqual(accessKeyHash, hashAccessKey(candidate))) {
+    throw new MediaError(401, 'savetube_unauthorized', 'Se requiere la clave de SaveTube de Yae.');
+  }
+}
+
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
+  const accessKey = process.env.SAVETUBE_ACCESS_KEY;
+  const accessKeyHash = accessKey?.length >= 24 ? hashAccessKey(accessKey) : null;
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, X-Yae-Cache');
@@ -62,7 +77,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
     let lease;
     try {
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range' });
+        res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range, X-Yae-SaveTube-Key' });
         return res.end();
       }
       if (!['GET', 'HEAD'].includes(req.method)) {
@@ -96,10 +111,13 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       }
       const format = routes.get(url.pathname);
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
+      const useSaveTube = url.searchParams.get('provider') === 'savetube';
+      if (useSaveTube) authorizeSaveTube(req, accessKeyHash);
       const input = url.searchParams.get('url');
       const id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));
       if (!id) throw new MediaError(400, 'invalid_url', 'Pasá un enlace de YouTube o un archivo público de un origen compatible en el parámetro url.');
-      lease = store.acquire(id, format);
+      const saveTubeMedia = useSaveTube && (/^[\w-]{11}$/.test(id) || id.startsWith('search:'));
+      lease = store.acquire(saveTubeMedia ? 'savetube:' + id : id, format);
       res.once('close', lease.release);
       const file = await lease.ready;
       if (res.destroyed) return;
@@ -111,13 +129,17 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
         'Content-Type': types[format], 'Accept-Ranges': 'bytes',
         'Content-Disposition': 'attachment; filename="' + fileLabel(id) + '.' + format + '"',
         'Content-Length': range ? range.end - range.start + 1 : file.size,
-        'Cache-Control': 'public, max-age=600'
+        'Cache-Control': useSaveTube ? 'private, no-store' : 'public, max-age=600'
       });
       if (req.method === 'HEAD') return res.end();
       await pipeline(createReadStream(file.path, range ?? {}), res);
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
-      if (error.status === 503 || (error.status === 429 && error.code === 'BUSY')) res.setHeader('Retry-After', '3');
+      if (error.status === 429 && Number.isSafeInteger(error.retryAfter)) {
+        res.setHeader('Retry-After', String(error.retryAfter));
+      } else if (error.status === 503 || (error.status === 429 && error.code === 'BUSY')) {
+        res.setHeader('Retry-After', '3');
+      }
       if (!(error instanceof MediaError)) console.error('request', error.code ?? error.name);
       json(res, error.status ?? 500, { error: error.code && error instanceof MediaError ? error.code : 'internal_error', message: error instanceof MediaError ? error.message : 'No se pudo preparar la descarga.' });
     } finally {
