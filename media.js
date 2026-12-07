@@ -252,12 +252,20 @@ async function saveTubeTracks(path, signal) {
   return data.streams ?? [];
 }
 
-async function downloadSaveTube(id, format, directory, output, signal) {
-  if (id.startsWith('search:')) id = await saveTubeSearch(id.slice(7), signal);
-  const { audio, video } = await resolveSaveTube(id, format, signal);
+async function downloadSaveTube(id, format, directory, output, signal, timings) {
+  const resolveStarted = performance.now();
+  let tracks;
+  try {
+    if (id.startsWith('search:')) id = await saveTubeSearch(id.slice(7), signal);
+    tracks = await resolveSaveTube(id, format, signal);
+  } finally {
+    timings.resolve = performance.now() - resolveStarted;
+  }
+  const { audio, video } = tracks;
   const inputVideo = join(directory, 'source-video.bin');
   const inputAudio = join(directory, 'source-audio.bin');
   const cancel = new AbortController();
+  let phaseStarted = performance.now();
   const transferDeadline = AbortSignal.timeout(75_000);
   const transfer = AbortSignal.any([signal, cancel.signal, transferDeadline]);
   const jobs = [];
@@ -271,6 +279,8 @@ async function downloadSaveTube(id, format, directory, output, signal) {
       await Promise.allSettled(jobs);
       throw error;
     });
+    timings.transfer = performance.now() - phaseStarted;
+    phaseStarted = performance.now();
     conversionDeadline = AbortSignal.timeout(40_000);
     const encode = AbortSignal.any([signal, cancel.signal, conversionDeadline]);
     const firstInput = video ? inputVideo : inputAudio;
@@ -294,7 +304,9 @@ async function downloadSaveTube(id, format, directory, output, signal) {
         '-vf', "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2");
       args.push('-c:a', audioStream.codec_name === 'aac' ? 'copy' : 'aac', '-movflags', '+faststart', '-shortest');
     }
-    await exec('ffmpeg', [...args, '-map_metadata', '-1', output], { signal: encode, killSignal: 'SIGKILL' });
+    // Stop oversized encodes early. A file exceeding the public cap is still rejected below.
+    await exec('ffmpeg', [...args, '-map_metadata', '-1', '-fs', String(saveTubeOutputLimit + 1024 ** 2), output],
+      { signal: encode, killSignal: 'SIGKILL' });
     if ((await stat(output)).size > saveTubeOutputLimit) {
       throw new MediaError(413, 'savetube_too_large', 'El archivo final supera los 40 MiB permitidos para Yae.');
     }
@@ -312,13 +324,14 @@ async function downloadSaveTube(id, format, directory, output, signal) {
     }
     throw new MediaError(502, 'savetube_invalid_media', 'No se pudo preparar un archivo compatible con Yae.');
   } finally {
+    timings[conversionDeadline ? 'encode' : 'transfer'] = performance.now() - phaseStarted;
     cancel.abort();
     await Promise.allSettled(probes);
     await Promise.allSettled([rm(inputAudio, { force: true }), rm(inputVideo, { force: true })]);
   }
 }
 
-export async function download(id, format, directory, signal) {
+export async function download(id, format, directory, signal, timings = {}) {
   let path = join(directory, 'media.' + format);
   if (id.startsWith('catalog:')) {
     const name = id.slice('catalog:'.length);
@@ -331,7 +344,7 @@ export async function download(id, format, directory, signal) {
   } else if (id.startsWith('https:')) {
     await convertPublicFile(id, format, directory, signal);
   } else if (validId.test(id) || id.startsWith('search:')) {
-    await downloadSaveTube(id, format, directory, path, signal);
+    await downloadSaveTube(id, format, directory, path, signal, timings);
   } else {
     throw new MediaError(400, 'invalid_url', 'No se reconoció el origen del archivo.');
   }
@@ -374,7 +387,7 @@ export function mediaStore({ produce = download, workers = 2, cacheBytes = 256 *
     try {
       entry.directory = await mkdtemp(join(tmpdir(), 'yae-media-'));
       entry.controller.signal.throwIfAborted();
-      const file = await produce(id, format, entry.directory, entry.controller.signal);
+      const file = await produce(id, format, entry.directory, entry.controller.signal, entry.timings);
       entry.controller.signal.throwIfAborted();
       entry.file = file;
       entry.used = Date.now();
@@ -402,7 +415,7 @@ export function mediaStore({ produce = download, workers = 2, cacheBytes = 256 *
       const cache = entry ? (entry.file ? 'HIT' : 'SHARED') : 'MISS';
       if (!entry) {
         if (active >= workers) throw new MediaError(503, 'busy', 'El servidor está ocupado. Reintentá en unos segundos.');
-        entry = { key, used: Date.now(), users: 0, controller: new AbortController() };
+        entry = { key, used: Date.now(), users: 0, controller: new AbortController(), timings: {} };
         entries.set(key, entry);
         active++;
         entry.ready = prepare(entry, id, format);
@@ -411,6 +424,7 @@ export function mediaStore({ produce = download, workers = 2, cacheBytes = 256 *
       let released = false;
       return {
         cache,
+        timings: entry.timings,
         ready: entry.ready,
         release() {
           if (released) return;

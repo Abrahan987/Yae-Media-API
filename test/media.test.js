@@ -199,8 +199,11 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
   for (const format of ['mp3', 'mp4']) {
     interruptAudio = format === 'mp3';
     calls.length = 0;
-    const media = await download(id, format, dir, new AbortController().signal);
+    const timings = {};
+    const media = await download(id, format, dir, new AbortController().signal, timings);
     assert.ok(media.size > 0);
+    assert.deepEqual(Object.keys(timings), ['resolve', 'transfer', 'encode']);
+    for (const duration of Object.values(timings)) assert.ok(Number.isFinite(duration) && duration >= 0);
     assert.equal(calls[0], '/api/download');
     assert.deepEqual(calls.slice(1).sort(), format === 'mp3' ? [audioRoute, audioRoute] : [audioRoute, videoRoute]);
     const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', media.path]);

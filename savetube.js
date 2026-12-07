@@ -13,6 +13,7 @@ const sleep = (ms, signal) => delay(ms, undefined, { signal });
 export const SAVETUBE_AUDIO_LIMIT = 20 * 1024 ** 2;
 export const SAVETUBE_VIDEO_LIMIT = 56 * 1024 ** 2;
 const remuxBudget = 38 * 1024 ** 2;
+const heavyVideo = 12 * 1024 ** 2;
 
 function signedFile(value) {
   if (typeof value !== 'string' || value.length > 4096) return null;
@@ -49,8 +50,9 @@ function selectTracks(formats, format) {
     .sort((a, b) => audioRank(a) - audioRank(b) || Number(!a.size) - Number(!b.size) || a.size - b.size);
   const audioOnly = smallAudio[0];
   if (format === 'mp3') {
-    const combined = candidates.find(item => item.hasAudio && item.hasVideo &&
-      videoFormats.has(item.ext) && item.size <= SAVETUBE_AUDIO_LIMIT);
+    const combined = candidates.filter(item => item.hasAudio && item.hasVideo &&
+      videoFormats.has(item.ext) && item.size <= SAVETUBE_AUDIO_LIMIT)
+      .sort((a, b) => Number(!a.size) - Number(!b.size) || a.size - b.size)[0];
     const audio = audioOnly ?? combined;
     if (!audio) throw new MediaError(422, 'savetube_format', 'SaveTube no entregó una pista de audio dentro del límite.');
     return { audio: { url: audio.url, size: audio.size } };
@@ -71,10 +73,19 @@ function selectTracks(formats, format) {
   const compatible = preferred.filter(item => item.height >= Math.min(bestHeight, 360) && videoRank(item) === 0);
   const quality = compatible.length ? compatible : preferred.length ? preferred : videoChoices;
   const direction = preferred.length ? -1 : 1;
-  const video = quality.sort((a, b) => direction * (a.height - b.height) ||
+  const videoByQuality = quality.sort((a, b) => direction * (a.height - b.height) ||
     videoRank(a) - videoRank(b) || Number(b.hasAudio) - Number(a.hasAudio) ||
     Number(!a.size) - Number(!b.size) || a.size - b.size)[0];
-  if (!video) throw new MediaError(422, 'savetube_format', 'SaveTube no entregó un vídeo con audio dentro del límite.');
+  if (!videoByQuality) throw new MediaError(422, 'savetube_format', 'SaveTube no entregó un vídeo con audio dentro del límite.');
+  const transferSize = item => item.size > 0 && (!item.audio || item.audio.size > 0)
+    ? item.size + (item.audio?.size ?? 0) : 0;
+  const selectedBytes = transferSize(videoByQuality);
+  const lighter = selectedBytes > heavyVideo && quality.find(item => {
+    const bytes = transferSize(item);
+    return item.height >= 360 && item.height < videoByQuality.height &&
+      videoRank(item) <= videoRank(videoByQuality) && bytes > 0 && bytes <= selectedBytes * 0.8;
+  });
+  const video = lighter || videoByQuality;
   const result = { video: { url: video.url, size: video.size } };
   if (video.audio) result.audio = { url: video.audio.url, size: video.audio.size };
   return result;

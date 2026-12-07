@@ -48,6 +48,7 @@ test('YouTube usa SaveTube por defecto para MP3 y MP4 sin clave', async t => {
     const result = await request(server, path);
     assert.equal(result.status, 429);
     assert.equal(result.headers['retry-after'], '42');
+    assert.match(result.headers['server-timing'], /^prepare;dur=\d+\.\d, resolve;dur=\d+\.\d$/);
     assert.equal(JSON.parse(result.body).error, 'savetube_rate_limited');
   }
   assert.equal(upstream.mock.callCount(), 3);
@@ -128,4 +129,33 @@ test('SaveTube prioriza una pista H.264 que se puede empaquetar sin recodificar'
   });
   assert.equal(result.video.url.pathname, '/api/file/h264');
   assert.equal(result.audio.url.pathname, '/api/file/aac');
+});
+
+test('SaveTube reduce la transferencia de videos pesados sin bajar de 360p', async () => {
+  const mib = 1024 ** 2;
+  const formats = [
+    { ext: 'mp4', vcodec: 'avc1', height: 480, hasVideo: true, filesize: 26 * mib, downloadUrl: '/api/file/hd' },
+    { ext: 'mp4', vcodec: 'avc1', height: 360, hasVideo: true, filesize: 15 * mib, downloadUrl: '/api/file/sd' },
+    { ext: 'mp4', vcodec: 'avc1', height: 240, hasVideo: true, filesize: 3 * mib, downloadUrl: '/api/file/low' },
+    { ext: 'm4a', hasAudio: true, filesize: 4 * mib, downloadUrl: '/api/file/aac' }
+  ];
+  const fetchImpl = async () => Response.json({ ok: true, status: 'ready', formats });
+  const heavy = await resolveSaveTube(id, 'mp4', undefined, { fetchImpl });
+  assert.equal(heavy.video.url.pathname, '/api/file/sd');
+  formats[0].filesize = 6 * mib;
+  formats[1].filesize = 3 * mib;
+  const small = await resolveSaveTube(id, 'mp4', undefined, { fetchImpl });
+  assert.equal(small.video.url.pathname, '/api/file/hd');
+});
+
+test('SaveTube usa el video combinado más liviano cuando falta audio separado', async () => {
+  const formats = [
+    { ext: 'mp4', hasAudio: true, hasVideo: true, filesize: 9000, downloadUrl: '/api/file/larger' },
+    { ext: 'mp4', hasAudio: true, hasVideo: true, filesize: 3000, downloadUrl: '/api/file/smaller' },
+    { ext: 'mp4', hasAudio: true, hasVideo: true, downloadUrl: '/api/file/unknown' }
+  ];
+  const result = await resolveSaveTube(id, 'mp3', undefined, {
+    fetchImpl: async () => Response.json({ ok: true, status: 'ready', formats })
+  });
+  assert.equal(result.audio.url.pathname, '/api/file/smaller');
 });

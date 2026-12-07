@@ -1,6 +1,7 @@
 'use strict';
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
+const transferIdleTimeout = 30_000;
 const endpoints = {
   mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
   mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'SaveTube prepara el video de YouTube con audio.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: 180_000 },
@@ -145,11 +146,11 @@ function showFile(blob, type, endpoint) {
   download.hidden = false;
 }
 
-function retryDelay(response) {
+function retrySeconds(response) {
   const value = response.headers.get('retry-after');
-  if (!value) return '';
+  if (!value) return null;
   const seconds = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
-  return Number.isSafeInteger(seconds) && seconds > 0 ? 'Puedes reintentar en ' + elapsed(seconds * 1000) + '.' : '';
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
 }
 
 async function readError(response) {
@@ -160,17 +161,60 @@ async function readError(response) {
     ? await response.json().catch(() => null)
     : null;
   const detail = [body?.message, body?.error?.message, body?.error].find(value => typeof value === 'string' && value.trim());
-  return [detail || fallback, retryDelay(response)].filter(Boolean).join(' ');
+  const seconds = retrySeconds(response);
+  const retry = seconds ? 'Puedes reintentar en ' + elapsed(seconds * 1000) + '.' : '';
+  return [detail || fallback, retry].filter(Boolean).join(' ');
+}
+
+function setDeadline(request, timeout) {
+  clearTimeout(request.deadline);
+  request.deadline = setTimeout(() => request.controller.abort(new DOMException('Tiempo máximo de espera', 'TimeoutError')), timeout);
+}
+
+function waitForRetry(milliseconds, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    function cancel() { clearTimeout(timer); reject(signal.reason); }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+async function fetchEndpoint(path, request) {
+  const { signal } = request.controller;
+  const options = { signal, cache: 'no-store' };
+  const response = await fetch(path, options);
+  const seconds = retrySeconds(response);
+  if (response.status !== 503 || !seconds || seconds > 4 || !response.headers.get('content-type')?.includes('json')) return response;
+  const error = await response.clone().json().catch(() => null);
+  if (error?.error !== 'busy') return response;
+
+  await response.body?.cancel();
+  request.retrying = true;
+  progressStage.textContent = 'Servidor ocupado';
+  message.textContent = 'Reintentaremos en ' + elapsed(seconds * 1000) + '.';
+  await waitForRetry(seconds * 1000, signal);
+  request.retrying = false;
+  progressStage.textContent = 'Esperando al servidor';
+  message.textContent = 'La API está preparando la respuesta.';
+  return fetch(path, options);
 }
 
 function metaFor(response, start) {
   const cache = response.headers.get('x-yae-cache');
   const cacheText = cache === 'HIT' ? 'En caché' : cache === 'SHARED' ? 'Solicitud compartida' : '';
-  const preparation = /\bprepare\s*;\s*dur=(\d+(?:\.\d+)?)/i.exec(response.headers.get('server-timing') || '');
+  const timing = response.headers.get('server-timing') || '';
+  const stages = Object.fromEntries(Array.from(timing.matchAll(/(?:^|,)\s*(prepare|resolve|transfer|encode)\s*;\s*dur=(\d+(?:\.\d+)?)/gi),
+    ([, phase, duration]) => [phase.toLowerCase(), Number(duration)]));
+  const upstream = (stages.resolve ?? 0) + (stages.transfer ?? 0);
   return [
     'HTTP ' + response.status,
     elapsed(performance.now() - start) + ' total',
-    preparation ? 'Yae ' + elapsed(Number(preparation[1])) : '',
+    upstream ? 'Fuente ' + elapsed(upstream) : Number.isFinite(stages.prepare) ? 'Yae ' + elapsed(stages.prepare) : '',
+    Number.isFinite(stages.encode) ? 'Conversión ' + elapsed(stages.encode) : '',
     cacheText
   ].filter(Boolean).join(' · ');
 }
@@ -184,7 +228,7 @@ function showWaiting(request) {
     if (pending !== request) return;
     const time = performance.now() - request.start;
     progressTime.textContent = time < 1000 ? '0 s' : elapsed(time);
-    if (request.receiving) return;
+    if (request.receiving || request.retrying) return;
     const text = time >= 15_000
       ? 'Seguimos esperando. Si el servicio estaba inactivo, reactivarlo puede tardar.'
       : 'La API está preparando la respuesta.';
@@ -196,18 +240,22 @@ function showWaiting(request) {
 
 async function receiveFile(response, type, request) {
   request.receiving = true;
+  setDeadline(request, transferIdleTimeout);
   progressStage.textContent = 'Recibiendo el archivo';
   message.textContent = 'La API respondió. Descargando el archivo…';
   const encoding = response.headers.get('content-encoding');
   const total = encoding && encoding !== 'identity' ? 0 : Number(response.headers.get('content-length'));
-  if (!Number.isSafeInteger(total) || total <= 0 || !response.body) return response.blob();
+  const knownSize = Number.isSafeInteger(total) && total > 0;
+  if (!response.body) return response.blob();
 
-  progressWaiting.hidden = true;
-  progressBar.max = total;
-  progressBar.value = 0;
-  progressBar.hidden = false;
-  progressBytes.hidden = false;
-  progressBytes.textContent = '0 / ' + fileSize(total);
+  if (knownSize) {
+    progressWaiting.hidden = true;
+    progressBar.max = total;
+    progressBar.value = 0;
+    progressBar.hidden = false;
+    progressBytes.hidden = false;
+    progressBytes.textContent = '0 / ' + fileSize(total);
+  }
   const reader = response.body.getReader();
   const chunks = [];
   let received = 0;
@@ -216,16 +264,19 @@ async function receiveFile(response, type, request) {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      request.controller.signal.throwIfAborted();
+      setDeadline(request, transferIdleTimeout);
       chunks.push(value);
       received += value.byteLength;
       const now = performance.now();
-      if (pending === request && (received >= total || now - lastPaint >= 100)) {
+      if (knownSize && pending === request && (received >= total || now - lastPaint >= 100)) {
         progressBar.value = Math.min(received, total);
         progressBytes.textContent = fileSize(received) + ' / ' + fileSize(total);
         lastPaint = now;
       }
     }
   } finally { reader.releaseLock(); }
+  if (knownSize && received !== total) throw new Error('Descarga incompleta');
   return new Blob(chunks, { type });
 }
 
@@ -250,10 +301,10 @@ form.addEventListener('submit', async event => {
   setBusy(true);
   setResult('loading', 'La API está preparando la respuesta.');
   const tick = showWaiting(request);
-  const timeout = setTimeout(() => request.controller.abort(new DOMException('Tiempo máximo de espera', 'TimeoutError')), endpoint.timeout);
+  setDeadline(request, endpoint.timeout);
   try {
     const params = new URLSearchParams({ [endpoint.param]: value });
-    const response = await fetch(endpoint.path + '?' + params, { signal: request.controller.signal, cache: 'no-store' });
+    const response = await fetchEndpoint(endpoint.path + '?' + params, request);
     if (pending !== request) return;
     if (!response.ok) {
       const detail = await readError(response);
@@ -279,11 +330,11 @@ form.addEventListener('submit', async event => {
     if (pending !== request) return;
     const timedOut = request.controller.signal.reason?.name === 'TimeoutError' || error.name === 'TimeoutError';
     const text = timedOut
-      ? request.receiving ? 'La descarga no terminó dentro del tiempo de espera.' : 'El servidor no respondió dentro del tiempo de espera.'
+      ? request.receiving ? 'La descarga dejó de recibir datos.' : 'El servidor no respondió dentro del tiempo de espera.'
       : request.receiving ? 'Se interrumpió la descarga del archivo.' : 'No se pudo conectar con la API.';
     setResult('error', text, elapsed(performance.now() - request.start) + ' total');
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(request.deadline);
     clearInterval(tick);
     if (pending === request) {
       pending = undefined;

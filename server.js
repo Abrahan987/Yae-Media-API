@@ -56,6 +56,17 @@ function byteRange(header, size) {
   throw new MediaError(416, 'invalid_range', 'El rango solicitado está fuera del archivo.');
 }
 
+function preparationTiming(start, lease) {
+  const elapsed = ['prepare;dur=' + (performance.now() - start).toFixed(1)];
+  if (lease?.cache !== 'HIT') {
+    for (const phase of ['resolve', 'transfer', 'encode']) {
+      const duration = lease?.timings?.[phase];
+      if (Number.isFinite(duration)) elapsed.push(phase + ';dur=' + duration.toFixed(1));
+    }
+  }
+  return elapsed.join(', ');
+}
+
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -107,7 +118,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       res.once('close', lease.release);
       const file = await lease.ready;
       if (res.destroyed) return;
-      res.setHeader('Server-Timing', 'prepare;dur=' + (performance.now() - prepareStarted).toFixed(1));
+      res.setHeader('Server-Timing', preparationTiming(prepareStarted, lease));
       if (lease.cache) res.setHeader('X-Yae-Cache', lease.cache);
       let range;
       try { range = byteRange(req.headers.range, file.size); }
@@ -124,7 +135,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
       if (prepareStarted !== undefined && !res.hasHeader('Server-Timing')) {
-        res.setHeader('Server-Timing', 'prepare;dur=' + (performance.now() - prepareStarted).toFixed(1));
+        res.setHeader('Server-Timing', preparationTiming(prepareStarted, lease));
       }
       if (error.status === 429 && Number.isSafeInteger(error.retryAfter)) {
         res.setHeader('Retry-After', String(error.retryAfter));
