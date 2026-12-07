@@ -141,6 +141,49 @@ test('concurrent jobs share a single speculative provider slot', async t => {
   assert.deepEqual(await Promise.all([readdir(firstDir), readdir(secondDir)]), [[], []]);
 });
 
+test('a speculative access refusal leaves only the running primary eligible', async t => {
+  const directory = await workspace(t);
+  for (const primarySucceeds of [true, false]) {
+    const accessReturned = Promise.withResolvers();
+    const refusal = Object.assign(Error('Access denied'), primarySucceeds ? { status: 403 } : { status: 502, code: 'prexzy_access' });
+    const calls = [];
+    const route = createProviderRouter([
+      { name: 'primary', async download({ output, signal }) {
+        calls.push('primary');
+        await accessReturned.promise;
+        await delay(20, undefined, { signal });
+        if (!primarySucceeds) throw Object.assign(Error('Unavailable'), { status: 502 });
+        await writeFile(output, 'valid');
+      } },
+      { name: 'hedge', async download() {
+        calls.push('hedge');
+        accessReturned.resolve();
+        throw refusal;
+      } },
+      { name: 'third', async download() { calls.push('third'); } }
+    ], { hedgeAfterMs: 10 });
+    const attempt = route(id, 'mp4', await directory(), signal);
+    if (primarySucceeds) assert.equal(await readFile(await attempt, 'utf8'), 'valid');
+    else await assert.rejects(attempt, refusal);
+    assert.deepEqual(calls, ['primary', 'hedge']);
+  }
+});
+
+test('a global duration limit still ends the whole request', async t => {
+  const directory = await workspace(t);
+  const tooLong = Object.assign(Error('Too long'), { status: 422, code: 'savetube_duration' });
+  let cancelled = false;
+  const route = createProviderRouter([
+    { name: 'primary', async download({ signal }) {
+      try { await delay(2_000, undefined, { signal }); }
+      catch (error) { cancelled = signal.aborted; throw error; }
+    } },
+    { name: 'hedge', async download() { throw tooLong; } }
+  ], { hedgeAfterMs: 10 });
+  await assert.rejects(route(id, 'mp4', await directory(), signal), tooLong);
+  assert.equal(cancelled, true);
+});
+
 test('a rate-limited provider honors Retry-After and is never retried during the same job', async t => {
   const directory = await workspace(t);
   let clock = 5_000;

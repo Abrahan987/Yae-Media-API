@@ -11,8 +11,13 @@ function defaultError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
 }
 
+function isAccessRefusal(error) {
+  return error?.status === 401 || error?.status === 403 ||
+    (typeof error?.code === 'string' && error.code.endsWith('_access'));
+}
+
 function canFailOver(error) {
-  if (error?.retryable === false || (typeof error?.code === 'string' && error.code.endsWith('_access'))) return false;
+  if (error?.retryable === false || isAccessRefusal(error)) return false;
   return retryable.has(error?.status ?? 502) ||
     (error.status === 422 && providerFormatErrors.has(error.code)) ||
     (error.status === 413 && providerSizeErrors.has(error.code));
@@ -112,9 +117,10 @@ export function createProviderRouter(adapters, {
     const outerAbort = abortListener(signal);
     let hedgeTimer;
     let hedge;
+    let hedgeRefusal;
 
     function next() {
-      if (tried.size >= maxAttempts) return;
+      if (hedgeRefusal || tried.size >= maxAttempts) return;
       const clock = now();
       return compatible.filter(provider => !tried.has(provider) && nextAvailableTime(provider, clock) <= clock)
         .sort((a, b) => preference(a, format) - preference(b, format) || a.index - b.index)[0];
@@ -124,7 +130,7 @@ export function createProviderRouter(adapters, {
       tried.add(provider);
       if (speculative) activeHedge = true;
       const controller = new AbortController();
-      const attempt = { controller, signal: AbortSignal.any([signal, controller.signal]), timings: {} };
+      const attempt = { controller, signal: AbortSignal.any([signal, controller.signal]), timings: {}, speculative };
       const started = now();
       attempts.push(attempt);
       active.add(attempt);
@@ -185,14 +191,20 @@ export function createProviderRouter(adapters, {
           Object.assign(timings, result.attempt.timings, { provider: result.provider.name });
           return output;
         }
-        if (!canFailOver(result.error)) throw result.error;
+        if (!canFailOver(result.error)) {
+          if (result.attempt.speculative && active.size && isAccessRefusal(result.error)) {
+            hedgeRefusal = result.error;
+            continue;
+          }
+          throw result.error;
+        }
         failures.push(result.error);
         if (!active.size) {
           const backup = next();
           if (backup) launch(backup);
         }
       }
-      const failure = failures.find(error => error?.status !== 429);
+      const failure = hedgeRefusal ?? failures.find(error => error?.status !== 429);
       if (failure) throw failure;
       const limited = unavailable(compatible);
       throw limited.status === 429 ? limited : failures.at(-1) ?? limited;
