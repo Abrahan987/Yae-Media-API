@@ -1,14 +1,15 @@
 FROM node:24-bookworm-slim
 ARG YTDLP_VERSION=2026.11.23
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3-venv tini \
+ && apt-get install -y --no-install-recommends ca-certificates ffmpeg fonts-liberation2 python3-venv tini \
  && python3 -m venv /opt/media \
  && /opt/media/bin/pip install --no-cache-dir "yt-dlp[default]==${YTDLP_VERSION}" \
  && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/media/bin:${PATH}" NODE_ENV=production PORT=10000
 WORKDIR /app
-COPY --chown=node:node package.json server.js media.js catalog.js ./
+COPY --chown=node:node package.json server.js media.js catalog.js brat.js ./
 COPY --chown=node:node tracks/ ./tracks/
+COPY --chown=node:node public/ ./public/
 USER node
 EXPOSE 10000
 ENTRYPOINT ["/usr/bin/tini", "--"]

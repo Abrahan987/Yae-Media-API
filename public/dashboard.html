@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1010">
+  <title>Dashboard · Yae Media API</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Ir al contenido</a>
+  <header class="topbar">
+    <a class="brand" href="/dashboard" aria-label="Dashboard de Yae Media API"><span class="brand-icon" aria-hidden="true">✳</span><span>YAE<span class="brand-detail">MEDIA API</span></span></a>
+    <nav class="top-links" aria-label="Navegación principal"><a aria-current="page" href="/dashboard">Dashboard</a><a href="/">Referencia JSON <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main id="main" class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <h1 id="title">Panel de la API</h1>
+        <p>Consulta el estado del servicio y prueba los endpoints de Yae.</p>
+      </div>
+      <div class="health">
+        <span class="health-badge" id="health-badge" data-state="pending" role="status"><span class="health-dot" aria-hidden="true"></span><span id="health-label">Comprobando estado</span></span>
+        <span class="health-time" id="health-time">Consulta a /health</span>
+        <button class="control secondary" id="refresh-health" type="button">Actualizar estado</button>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="panel route-panel" aria-labelledby="route-title">
+        <h2 id="route-title">Endpoints</h2>
+        <div id="routes" class="routes" aria-label="Selecciona un endpoint">
+          <button type="button" data-route="brat" aria-pressed="true"><span class="verb">GET</span><span class="route-meta"><code>/brat</code><small>Sticker estático</small></span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button type="button" data-route="bratv" aria-pressed="false"><span class="verb">GET</span><span class="route-meta"><code>/bratv</code><small>Sticker animado</small></span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button type="button" data-route="play" aria-pressed="false"><span class="verb">GET</span><span class="route-meta"><code>/play</code><small>Busca y reproduce un MP3</small></span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button type="button" data-route="mp3" aria-pressed="false"><span class="verb">GET</span><span class="route-meta"><code>/mp3</code><small>Descarga MP3 por enlace</small></span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button type="button" data-route="mp4" aria-pressed="false"><span class="verb">GET</span><span class="route-meta"><code>/mp4</code><small>Descarga MP4 por enlace</small></span><span class="arrow" aria-hidden="true">↗</span></button>
+        </div>
+      </section>
+      <section class="panel console" aria-labelledby="console-title">
+        <div class="console-head"><h2 id="console-title">Probar endpoint</h2><span class="endpoint"><span class="verb">GET</span><code id="current-endpoint">/brat</code></span></div>
+        <form id="request-form" autocomplete="off">
+          <div class="field"><label for="parameter" id="parameter-label">Texto del sticker</label><input id="parameter" type="text" required maxlength="160" placeholder="hola Yae" aria-describedby="parameter-help"><div class="field-note"><small id="parameter-help">Hasta 160 caracteres y 20 palabras.</small><button type="button" id="example" class="text-button">Usar ejemplo</button></div></div>
+          <div class="actions"><button type="submit" class="control primary" id="send-request">Enviar solicitud <span aria-hidden="true">↗</span></button><button type="button" class="control secondary" id="reset-request">Limpiar</button></div>
+        </form>
+        <div class="result" id="result" data-state="empty" aria-labelledby="result-title">
+          <div class="result-head"><h3 id="result-title">Respuesta</h3><div id="response-meta" class="response-meta" aria-hidden="true"></div></div>
+          <p class="result-message" id="response-message" role="status" aria-live="polite">Envía una solicitud para ver el resultado.</p>
+          <div id="response-preview" class="response-preview"></div>
+          <a id="response-download" class="control secondary" hidden>Descargar archivo <span aria-hidden="true">↓</span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

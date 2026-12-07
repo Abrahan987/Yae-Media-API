@@ -3,6 +3,11 @@
 !server.js
 !media.js
 !catalog.js
+!brat.js
+!public/
+!public/dashboard.html
+!public/dashboard.css
+!public/dashboard.js
 !tracks/
 !tracks/*.mp3
 !tracks/*.wav

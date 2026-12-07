@@ -11,12 +11,26 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 | GET | `/play?q=NOMBRE` | Busca por canción y artista, entrega MP3 directamente |
 | GET | `/mp3?url=ENLACE` | MP3 de 128 kbps, `audio/mpeg` |
 | GET | `/mp4?url=ENLACE` | Video MP4 con audio, H.264/AAC hasta 720p, `video/mp4` |
+| GET | `/brat?text=TEXTO` | Sticker WebP estático de 512 × 512 |
+| GET | `/bratv?text=TEXTO` | Sticker WebP animado de 512 × 512 |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
-| GET | `/` | Índice de rutas |
+| GET | `/dashboard` | Estado de la API, ejemplos y pruebas desde el navegador |
+| GET | `/` | Dashboard para el navegador e índice JSON para clientes de la API |
 
 También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`) y W3C Media. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Esta opción funciona independientemente de YouTube. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
 
-Los clientes pueden usar `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
+Las descargas de audio y video admiten `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
+
+## Stickers Brat
+
+`text` admite hasta 160 caracteres y 20 palabras. El resultado es un archivo binario. Para el plugin de stickers de Yae también están disponibles `/canvas/brat` (WebP) y `/canvas/bratvideo` (MP4). FFmpeg y la fuente se instalan con el Dockerfile. La fuente incluye texto latino y acentos. La cobertura de emoji y otros alfabetos depende de la fuente instalada.
+
+```sh
+curl -f -G 'https://yae-media-api.onrender.com/bratv' \
+  --data-urlencode 'text=hola Yae' -o bratv.webp
+```
+
+El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador y descargar el resultado. Se abre en `/dashboard` o desde la raíz del servicio.
 
 ## Play por nombre
 

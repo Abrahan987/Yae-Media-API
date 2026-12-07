@@ -1,15 +1,42 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
 
 import { loadCatalog } from './catalog.js';
+import { getBrat } from './brat.js';
 
 const routes = new Map([
   ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
 ]);
 const types = { mp3: 'audio/mpeg', mp4: 'video/mp4' };
+const stickerRoutes = new Map([
+  ['/brat', { format: 'static', type: 'image/webp', filename: 'brat.webp' }],
+  ['/canvas/brat', { format: 'static', type: 'image/webp', filename: 'brat.webp' }],
+  ['/bratv', { format: 'animated', type: 'image/webp', filename: 'bratv.webp' }],
+  ['/canvas/bratvideo', { format: 'mp4', type: 'video/mp4', filename: 'bratv.mp4' }]
+]);
+const dashboardFiles = new Map([
+  ['/dashboard', ['dashboard.html', 'text/html; charset=utf-8']],
+  ['/dashboard/', ['dashboard.html', 'text/html; charset=utf-8']],
+  ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
+  ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']]
+]);
+const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+async function serveDashboard(req, res, [filename, type]) {
+  const data = await readFile(new URL('./public/' + filename, import.meta.url));
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': data.length,
+    'Content-Security-Policy': dashboardCsp,
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': filename.endsWith('.html') ? 'no-cache' : 'public, max-age=300'
+  });
+  return res.end(req.method === 'HEAD' ? undefined : data);
+}
 
 function json(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -30,7 +57,7 @@ function byteRange(header, size) {
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, X-Yae-Cache');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     let lease;
     try {
@@ -44,7 +71,29 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       }
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/health') return json(res, 200, { ok: true });
-      if (url.pathname === '/') return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+      if (url.pathname === '/') {
+        res.setHeader('Vary', 'Accept');
+        if (/(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
+          return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
+        }
+        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+      }
+      const dashboard = dashboardFiles.get(url.pathname);
+      if (dashboard) return await serveDashboard(req, res, dashboard);
+      const sticker = stickerRoutes.get(url.pathname);
+      if (sticker) {
+        const texts = url.searchParams.getAll('text');
+        const { data, hit } = await getBrat(texts.length === 1 ? texts[0] : undefined, sticker.format);
+        if (res.destroyed) return;
+        res.writeHead(200, {
+          'Content-Type': sticker.type,
+          'Content-Length': data.length,
+          'Content-Disposition': `inline; filename="${sticker.filename}"`,
+          'Cache-Control': 'no-store',
+          'X-Yae-Cache': hit ? 'HIT' : 'MISS'
+        });
+        return res.end(req.method === 'HEAD' ? undefined : data);
+      }
       const format = routes.get(url.pathname);
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
       const input = url.searchParams.get('url');
@@ -68,7 +117,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       await pipeline(createReadStream(file.path, range ?? {}), res);
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
-      if (error.status === 503) res.setHeader('Retry-After', '3');
+      if (error.status === 503 || (error.status === 429 && error.code === 'BUSY')) res.setHeader('Retry-After', '3');
       if (!(error instanceof MediaError)) console.error('request', error.code ?? error.name);
       json(res, error.status ?? 500, { error: error.code && error instanceof MediaError ? error.code : 'internal_error', message: error instanceof MediaError ? error.message : 'No se pudo preparar la descarga.' });
     } finally {
