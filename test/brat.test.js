@@ -43,6 +43,9 @@ test('dashboard y recursos, con índice JSON para clientes de la API', async () 
   const home = await request('/', { headers: { accept: 'text/html,application/xhtml+xml' } });
   assert.equal(home.headers.vary, 'Accept');
   assert.deepEqual(home.body, dashboard.body);
+  assert.match(dashboard.body.toString('utf8'), /href="\/\?format=json"/);
+  const reference = await request('/?format=json', { headers: { accept: 'text/html' } });
+  assert.deepEqual(JSON.parse(reference.body), JSON.parse(manifest.body));
   assert.match(home.headers['content-security-policy'], /media-src[^;]+blob:/);
   assert.match((await request('/dashboard.css')).headers['content-type'], /^text\/css/);
   const script = await request('/dashboard.js', { method: 'HEAD' });

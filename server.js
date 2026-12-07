@@ -73,7 +73,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       if (url.pathname === '/health') return json(res, 200, { ok: true });
       if (url.pathname === '/') {
         res.setHeader('Vary', 'Accept');
-        if (/(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
+        if (url.searchParams.get('format') !== 'json' && /(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
           return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
         }
         return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
