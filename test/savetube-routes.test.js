@@ -9,6 +9,10 @@ import { catalogResolver } from '../catalog.js';
 import { mediaStore } from '../media.js';
 import { makeServer } from '../server.js';
 
+const id = 'a1b2c3d4e5f';
+const shortened = encodeURIComponent(`https://youtu.be/${id}?si=shared`);
+const canonical = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
+
 async function request(server, path, { method = 'GET', headers = {} } = {}) {
   const chunks = [];
   const socket = new Duplex({
@@ -31,72 +35,55 @@ async function request(server, path, { method = 'GET', headers = {} } = {}) {
   return { status: res.statusCode, headers: res.getHeaders(), body: wire.subarray(wire.indexOf('\r\n\r\n') + 4).toString() };
 }
 
-test('SaveTube protege la selección y aísla caché y respuestas de Yae', async t => {
+test('YouTube usa SaveTube por defecto para MP3 y MP4 sin clave', async t => {
+  const upstream = t.mock.method(globalThis, 'fetch', async () => new Response(null, {
+    status: 429, headers: { 'Retry-After': '42' }
+  }));
+  const store = mediaStore();
+  t.after(() => store.close());
+  const server = makeServer(store, catalogResolver([]));
+  for (const path of [`/mp3?url=${shortened}`, `/dl/ytmp4?url=${canonical}`, `/play?q=${shortened}`]) {
+    const result = await request(server, path);
+    assert.equal(result.status, 429);
+    assert.equal(result.headers['retry-after'], '42');
+    assert.equal(JSON.parse(result.body).error, 'savetube_rate_limited');
+  }
+  assert.equal(upstream.mock.callCount(), 3);
+  for (const { arguments: [url, options] } of upstream.mock.calls) {
+    assert.equal(String(url), 'https://savetube.online/api/download');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(JSON.parse(options.body), { url: `https://www.youtube.com/watch?v=${id}` });
+  }
+});
+
+test('Alias de YouTube comparten caché y rangos sin afectar otros orígenes', async t => {
   const produced = [];
-  const store = mediaStore({ async produce(id, format, directory) {
-    produced.push([id, format]);
+  const store = mediaStore({ async produce(source, format, directory) {
+    produced.push([source, format]);
     const path = join(directory, `media.${format}`);
-    const body = `${id}:${format}`;
+    const body = `${source}:${format}`;
     await writeFile(path, body);
     return { path, size: Buffer.byteLength(body) };
   } });
   t.after(() => store.close());
-
-  const resolve = catalogResolver(['Yae Prueba.mp3']);
-  const key = 'local-test-key-save-tube-only';
-  const previous = process.env.SAVETUBE_ACCESS_KEY;
-  let disabled;
-  let enabled;
-  try {
-    delete process.env.SAVETUBE_ACCESS_KEY;
-    disabled = makeServer(store, resolve);
-    process.env.SAVETUBE_ACCESS_KEY = key;
-    enabled = makeServer(store, resolve);
-  } finally {
-    if (previous === undefined) delete process.env.SAVETUBE_ACCESS_KEY;
-    else process.env.SAVETUBE_ACCESS_KEY = previous;
-  }
-
-  const id = 'a1b2c3d4e5f';
-  const video = encodeURIComponent(`https://youtu.be/${id}`);
-  const selected = `/mp3?url=${video}&provider=savetube`;
-  const headers = { 'x-yae-savetube-key': key };
-  const unavailable = await request(disabled, selected, { headers });
-  assert.equal(unavailable.status, 503);
-  assert.equal(JSON.parse(unavailable.body).error, 'savetube_disabled');
-  for (const incorrect of [{}, { 'x-yae-savetube-key': 'wrong' }]) {
-    const denied = await request(enabled, selected, { headers: incorrect });
-    assert.equal(denied.status, 401);
-    assert.equal(JSON.parse(denied.body).error, 'savetube_unauthorized');
-  }
-  assert.deepEqual(produced, []);
-
-  const normal = await request(enabled, `/mp3?url=${video}`);
-  assert.equal(normal.status, 200);
-  assert.equal(normal.headers['cache-control'], 'public, max-age=600');
-  assert.equal(normal.body, `${id}:mp3`);
-  const protectedAudio = await request(enabled, `/dl/ytmp3?url=${video}&provider=savetube`, { headers });
-  assert.equal(protectedAudio.status, 200);
-  assert.equal(protectedAudio.headers['cache-control'], 'private, no-store');
-  assert.equal(protectedAudio.body, `savetube:${id}:mp3`);
-
-  const range = await request(enabled, selected, { headers: { ...headers, range: 'bytes=0-7' } });
-  assert.equal(range.status, 206);
-  assert.equal(range.headers['cache-control'], 'private, no-store');
-  assert.equal(range.headers['content-range'], `bytes 0-7/${protectedAudio.body.length}`);
-  assert.equal(range.body, 'savetube');
-  const videoHead = await request(enabled, `/dl/ytmp4?url=${video}&provider=savetube`, { method: 'HEAD', headers });
-  assert.equal(videoHead.status, 200);
-  assert.equal(videoHead.headers['cache-control'], 'private, no-store');
-  assert.equal(videoHead.headers['content-type'], 'video/mp4');
-  assert.equal(videoHead.body, '');
-
-  const play = q => request(enabled, `/play?q=${encodeURIComponent(q)}&provider=savetube`, { headers });
-  assert.equal((await play(`https://youtu.be/${id}`)).body, `savetube:${id}:mp3`);
-  assert.equal((await play('Tema nuevo')).body, 'savetube:search:tema nuevo:mp3');
-  assert.equal((await play('Yae Prueba')).body, 'catalog:Yae Prueba.mp3:mp3');
-  assert.deepEqual(produced, [
-    [id, 'mp3'], [`savetube:${id}`, 'mp3'], [`savetube:${id}`, 'mp4'],
-    ['savetube:search:tema nuevo', 'mp3'], ['catalog:Yae Prueba.mp3', 'mp3']
-  ]);
+  const server = makeServer(store, catalogResolver(['Yae Prueba.mp3']));
+  const audio = await request(server, `/mp3?url=${shortened}`);
+  assert.equal(audio.status, 200);
+  assert.equal(audio.body, `${id}:mp3`);
+  const alias = await request(server, `/dl/ytmp3?url=${canonical}&provider=savetube`, { headers: { range: 'bytes=0-3' } });
+  assert.equal(alias.status, 206);
+  assert.equal(alias.headers['content-range'], `bytes 0-3/${audio.body.length}`);
+  assert.equal(alias.body, id.slice(0, 4));
+  const video = await request(server, `/mp4?url=${shortened}`, { method: 'HEAD' });
+  assert.equal(video.status, 200);
+  assert.equal(video.headers['content-type'], 'video/mp4');
+  assert.equal(video.body, '');
+  assert.equal((await request(server, '/play?q=Tema%20nuevo')).body, 'search:tema nuevo:mp3');
+  assert.equal((await request(server, '/play?q=Yae%20Prueba')).body, 'catalog:Yae Prueba.mp3:mp3');
+  const direct = 'https://raw.githubusercontent.com/example/project/main/sample.mp4';
+  assert.equal((await request(server, '/mp4?url=' + encodeURIComponent(direct + '#alias'))).body, `${direct}:mp4`);
+  assert.equal((await request(server, '/mp4?url=https%3A%2F%2Fexample.org%2Fsample.mp4')).status, 400);
+  assert.deepEqual(produced, [[id, 'mp3'], [id, 'mp4'], ['search:tema nuevo', 'mp3'],
+    ['catalog:Yae Prueba.mp3', 'mp3'], [direct, 'mp4']]);
 });

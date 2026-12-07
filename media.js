@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { Transform } from 'node:stream';
@@ -25,6 +25,9 @@ const shortHosts = new Set(['youtu.be', 'www.youtu.be']);
 const validId = /^[\w-]{11}$/;
 
 export function videoId(input) {
+  if (typeof input !== 'string') return null;
+  input = input.trim();
+  if (validId.test(input)) return input;
   let url;
   try { url = new URL(input); } catch { return null; }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return null;
@@ -231,63 +234,9 @@ async function downloadSaveTube(id, format, directory, output, signal) {
   }
 }
 
-export function downloadArgs(format, directory) {
-  const args = [
-    '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--no-progress',
-    '--no-cache-dir', '--no-simulate', '--quiet', '--js-runtimes', 'node',
-    '--socket-timeout', '15', '--retries', '2', '--fragment-retries', '2',
-    '--abort-on-unavailable-fragments', '--match-filters', '!is_live',
-    '--paths', directory, '--output', 'media.%(ext)s'
-  ];
-  if (format === 'mp3') {
-    return [...args, '-f', 'bestaudio/best', '--extract-audio', '--audio-format', 'mp3', '--audio-quality', '128K'];
-  }
-  const combined = 'b[ext=mp4][vcodec^=avc1][acodec^=mp4a][height<=720]';
-  const separate = 'bv[ext=mp4][vcodec^=avc1][height<=720]+ba[ext=m4a][acodec^=mp4a]';
-  return [...args, '-f', combined + '/' + separate, '--merge-output-format', 'mp4'];
-}
-
-function runDownloader(args, signal) {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const group = process.platform !== 'win32';
-    const child = spawn('yt-dlp', args, {
-      shell: false, windowsHide: true, detached: group, stdio: ['ignore', 'ignore', 'pipe']
-    });
-    let stderr = '';
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
-    function stop() {
-      if (!child.pid) return;
-      try {
-        if (group) process.kill(-child.pid, 'SIGKILL');
-        else child.kill();
-      } catch (error) { if (error.code !== 'ESRCH') console.error('worker-stop', error.code); }
-    }
-    signal.addEventListener('abort', stop, { once: true });
-    child.once('error', () => reject(new MediaError(500, 'worker_unavailable', 'No se pudo iniciar el descargador.')));
-    child.once('close', code => {
-      signal.removeEventListener('abort', stop);
-      if (signal.aborted) return reject(signal.reason);
-      if (code === 0) return resolve();
-      if (/confirm you.{0,6}re not a bot|confirm (?:that )?you are not a bot/i.test(stderr)) {
-        return reject(new MediaError(502, 'source_verification', 'YouTube exige verificación a este servidor para entregar el video.'));
-      }
-      if (/private video|video (?:is )?unavailable|removed|members.only|requested format is not available|age.restricted/i.test(stderr)) {
-        return reject(new MediaError(422, 'unavailable', 'El video o formato solicitado no está disponible para descarga pública.'));
-      }
-      if (/no space left/i.test(stderr)) return reject(new MediaError(503, 'storage_busy', 'El almacenamiento está ocupado.'));
-      console.error('yt-dlp', code, stderr.replace(/https?:\/\/\S+/g, '[URL]').slice(-550));
-      reject(new MediaError(502, 'upstream_error', 'YouTube no entregó el contenido. Probá más tarde.'));
-    });
-  });
-}
-
 export async function download(id, format, directory, signal) {
   let path = join(directory, 'media.' + format);
-  if (id.startsWith('savetube:')) {
-    await downloadSaveTube(id.slice('savetube:'.length), format, directory, path, signal);
-  } else if (id.startsWith('catalog:')) {
+  if (id.startsWith('catalog:')) {
     const name = id.slice('catalog:'.length);
     const input = join(tracksDirectory, name);
     if (format !== 'mp3') throw new MediaError(422, 'missing_track', 'La pista del catálogo contiene solo audio.');
@@ -297,9 +246,10 @@ export async function download(id, format, directory, signal) {
       { signal, killSignal: 'SIGKILL' });
   } else if (id.startsWith('https:')) {
     await convertPublicFile(id, format, directory, signal);
+  } else if (validId.test(id) || id.startsWith('search:')) {
+    await downloadSaveTube(id, format, directory, path, signal);
   } else {
-    const source = id.startsWith('search:') ? 'ytsearch1:' + id.slice(7) : 'https://www.youtube.com/watch?v=' + id;
-    await runDownloader([...downloadArgs(format, directory), '--', source], signal);
+    throw new MediaError(400, 'invalid_url', 'No se reconoció el origen del archivo.');
   }
   const file = await stat(path).catch(error => {
     if (error.code !== 'ENOENT') throw error;

@@ -1,12 +1,12 @@
 'use strict';
 
-const demoVideo = 'https://raw.githubusercontent.com/mdn/learning-area/main/javascript/apis/video-audio/finished/video/sintel-short.mp4';
+const demoVideo = 'https://youtu.be/HOfdboHvshg';
 const endpoints = {
   brat: { path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'Escribe el texto que aparecerá en el sticker.', limit: 160, file: 'brat.webp', mime: 'image/webp' },
   bratv: { path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'Las palabras aparecen una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp' },
-  play: { path: '/play', param: 'q', label: 'Nombre de la canción', sample: 'Yae Prueba', help: 'Busca en el catálogo y recibe el audio MP3.', limit: 300, file: 'yae.mp3', mime: 'audio/mpeg' },
-  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Usa un enlace directo a un archivo multimedia o prueba el vídeo de ejemplo.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg' },
-  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Usa un enlace directo a un archivo multimedia o prueba el vídeo de ejemplo.', limit: 500, file: 'yae.mp4', mime: 'video/mp4' }
+  play: { path: '/play', param: 'q', label: 'Nombre de la canción o enlace', sample: 'Yae Prueba', help: 'Busca en el catálogo o usa SaveTube para un vídeo de YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg' },
+  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Pega un enlace de YouTube para descargar el audio con SaveTube.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg' },
+  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del vídeo', sample: demoVideo, help: 'Pega un enlace de YouTube para descargar el vídeo con audio usando SaveTube.', limit: 500, file: 'yae.mp4', mime: 'video/mp4' }
 };
 
 const byId = id => document.getElementById(id);

@@ -4,11 +4,10 @@ import { once } from 'node:events';
 import { writeFile, readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { makeServer } from '../server.js';
-import { videoId, publicMediaUrl, mediaStore, MediaError, downloadArgs } from '../media.js';
+import { videoId, publicMediaUrl, mediaStore, MediaError, download } from '../media.js';
 
 const run = promisify(execFile);
 const id = 'BaW_jenozKc';
@@ -91,9 +90,9 @@ test('archivos binarios, caché compartida, capacidad, rangos y errores', async 
   assert.equal(calls, 4);
 });
 
-test('descarga y convierte una muestra audiovisual con yt-dlp y FFmpeg', async t => {
-  for (const [binary, flag] of [['ffmpeg', '-version'], ['ffprobe', '-version'], ['yt-dlp', '--version']]) {
-    try { await run(binary, [flag]); }
+test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', async t => {
+  for (const binary of ['ffmpeg', 'ffprobe']) {
+    try { await run(binary, ['-version']); }
     catch (error) {
       if (error.code !== 'ENOENT' || process.env.REQUIRE_MEDIA_TOOLS) throw error;
       return t.skip('Requiere ' + binary);
@@ -101,30 +100,46 @@ test('descarga y convierte una muestra audiovisual con yt-dlp y FFmpeg', async t
   }
   const dir = await mkdtemp(join(tmpdir(), 'yae-prueba-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
-  const source = join(dir, 'fixture.mp4');
-  await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=160x90:r=12', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '1', '-c:v', 'libx264', '-c:a', 'aac', '-pix_fmt', 'yuv420p', source]);
-  const bytes = await readFile(source);
-  const origin = await serve(t, createServer((_req, res) => {
-    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length });
-    res.end(bytes);
-  }));
-  const metadata = join(dir, 'fixture.json');
-  await writeFile(metadata, JSON.stringify({
-    id, title: 'Muestra generada', extractor: 'generic', extractor_key: 'Generic',
-    webpage_url: origin, formats: [{ format_id: 'fixture', url: origin + '/fixture.mp4', ext: 'mp4',
-      protocol: 'http', vcodec: 'avc1', acodec: 'mp4a', height: 90, width: 160 }]
-  }));
-  const base = await serve(t, makeServer(mediaStore({ async produce(_id, format, out) {
-    await run('yt-dlp', [...downloadArgs(format, out), '--load-info-json', metadata]);
-    const path = join(out, 'media.' + format);
-    return { path, size: (await readFile(path)).length };
-  } })));
+  const videoPath = join(dir, 'video-only.mp4');
+  const audioPath = join(dir, 'audio-only.m4a');
+  await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=160x90:r=12',
+    '-f', 'lavfi', '-i', 'sine=frequency=440',
+    '-map', '0:v:0', '-t', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', videoPath,
+    '-map', '1:a:0', '-t', '1', '-c:a', 'aac', audioPath]);
+  const [videoBytes, audioBytes] = await Promise.all([readFile(videoPath), readFile(audioPath)]);
+  const videoRoute = '/api/file/test-video';
+  const audioRoute = '/api/file/test-audio';
+  const calls = [];
+
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://savetube.online');
+    assert.equal(options.redirect, 'error');
+    calls.push(url.pathname);
+    if (url.pathname === '/api/download') {
+      assert.equal(options.method, 'POST');
+      assert.deepEqual(JSON.parse(options.body), { url: 'https://www.youtube.com/watch?v=' + id });
+      return Response.json({ ok: true, status: 'ready', formats: [
+        { ext: 'mp4', vcodec: 'avc1', height: 90, hasVideo: true, hasAudio: false,
+          filesize: videoBytes.length, downloadUrl: videoRoute },
+        { ext: 'm4a', hasVideo: false, hasAudio: true, filesize: audioBytes.length, downloadUrl: audioRoute }
+      ] });
+    }
+    assert.ok(url.pathname === videoRoute || url.pathname === audioRoute, 'ruta de medios inesperada');
+    const video = url.pathname === videoRoute;
+    const bytes = video ? videoBytes : audioBytes;
+    return new Response(bytes, { headers: {
+      'Content-Type': video ? 'video/mp4' : 'audio/mp4', 'Content-Length': String(bytes.length)
+    } });
+  });
+
   for (const format of ['mp3', 'mp4']) {
-    const response = await fetch(base + '/' + format + '?url=' + encodeURIComponent(address));
-    assert.equal(response.status, 200);
-    const received = join(dir, 'received.' + format);
-    await writeFile(received, Buffer.from(await response.arrayBuffer()));
-    const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', received]);
+    calls.length = 0;
+    const media = await download(id, format, dir, new AbortController().signal);
+    assert.ok(media.size > 0);
+    assert.equal(calls[0], '/api/download');
+    assert.deepEqual(calls.slice(1).sort(), format === 'mp3' ? [audioRoute] : [audioRoute, videoRoute]);
+    const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', media.path]);
     const codecs = JSON.parse(probe.stdout).streams.map(stream => stream.codec_name);
     assert.deepEqual(codecs.sort(), format === 'mp3' ? ['mp3'] : ['aac', 'h264']);
   }
