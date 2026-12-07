@@ -1,6 +1,7 @@
 'use strict';
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
+const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API']]);
 const transferIdleTimeout = 30_000;
 const endpoints = {
   mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Descarga el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
@@ -205,7 +206,7 @@ async function fetchEndpoint(path, request) {
 
 function metaFor(response, start) {
   const provider = response.headers.get('x-yae-provider');
-  const sourceName = provider === 'prexzy' ? 'Prexzy' : provider === 'savetube' ? 'SaveTube' : '';
+  const sourceName = providerNames.get(provider) || '';
   const cache = response.headers.get('x-yae-cache');
   const cacheText = cache === 'HIT' ? 'En caché' : cache === 'SHARED' ? 'Solicitud compartida' : '';
   const timing = response.headers.get('server-timing') || '';

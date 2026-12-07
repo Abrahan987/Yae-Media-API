@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveSaveTube, SAVETUBE_AUDIO_LIMIT, SAVETUBE_VIDEO_LIMIT } from './savetube.js';
 import { isPrexzyFile, resolvePrexzy } from './prexzy.js';
+import { isJereFile, resolveJere } from './jere.js';
 import { createProviderRouter } from './provider-routing.js';
 
 export const tracksDirectory = fileURLToPath(new URL('./tracks/', import.meta.url));
@@ -55,6 +56,12 @@ const sources = {
   },
   prexzy: { name: 'prexzy', label: 'Prexzy', resolve: resolvePrexzy, accepts: isPrexzyFile }
 };
+if (process.env.JERE_API_KEY?.trim()) {
+  sources.jere = {
+    name: 'jere', label: 'Jere-API', resolve: resolveJere, accepts: isJereFile,
+    formats: ['mp4'], dailyLimit: 200, redirects: 4, expectedMs: 22_000
+  };
+}
 
 function trackError(source, status, code, message) {
   return new MediaError(status, source.name + '_' + code, message.replace('SaveTube', source.label));
@@ -143,13 +150,30 @@ function fullFileSize(header, offset = 0) {
 }
 
 async function fetchProviderFile(source, url, signal, rangeHeaders = {}) {
-  // The observed file route streams the media directly. Do not follow redirects to an unvalidated origin.
-  return fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity', ...rangeHeaders } }).catch(error => {
+  const headers = { 'Accept-Encoding': 'identity', ...rangeHeaders };
+  try {
+    if (!source.redirects) return await fetch(url, { signal, redirect: 'error', headers });
+    // Jere's signed media uses a Googlevideo redirector. Validate every hop before sending a request.
+    for (let hops = 0; ; hops++) {
+      const response = await fetch(url, { signal, redirect: 'manual', headers });
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = response.headers.get('location');
+      await response.body?.cancel().catch(() => {});
+      if (!location || hops >= source.redirects) {
+        throw trackError(source, 502, 'download', 'El proveedor no devolvió un enlace de archivo válido.');
+      }
+      url = new URL(location, url);
+      if (!source.accepts(url)) {
+        throw trackError(source, 502, 'invalid_source', 'El proveedor redirigió el archivo a un origen incompatible.');
+      }
+    }
+  } catch (error) {
     signal.throwIfAborted();
+    if (error instanceof MediaError) throw error;
     const code = error.cause?.code;
     if (typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)) console.warn(source.name + '-file-network', code);
     throw trackError(source, 502, 'download', 'No se pudo conectar con el archivo de SaveTube.');
-  });
+  }
 }
 
 async function rejectProviderFile(source, response) {
@@ -373,10 +397,13 @@ async function downloadProvider(source, {id, format, directory, output, signal, 
 
 const routeDownload = createProviderRouter(Object.values(sources).map(source => ({
   name: source.name,
+  formats: source.formats,
+  dailyLimit: source.dailyLimit,
+  expectedMs: source.expectedMs,
   download: args => downloadProvider(source, args)
 })), {
   hedgeAfterMs: 8_000,
-  maxAttempts: 2,
+  maxAttempts: 3,
   makeError: (status, code, message) => new MediaError(status, code, message),
   async validate(path, format, signal) {
     const tracks = await inspectTracks(path, signal);
@@ -403,7 +430,7 @@ export async function download(id, format, directory, signal, timings = {}) {
   } else if (validId.test(id) || id.startsWith('search:')) {
     const video = id.startsWith('search:') ? await saveTubeSearch(id.slice(7), signal) : id;
     const provider = process.env.MEDIA_PROVIDER;
-    if (Object.hasOwn(sources, provider)) {
+    if (Object.hasOwn(sources, provider) && !sources[provider].dailyLimit) {
       await downloadProvider(sources[provider], { id: video, format, directory, output: path, signal, timings });
       timings.provider = provider;
     } else {

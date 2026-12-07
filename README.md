@@ -38,6 +38,8 @@ El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador, pre
 
 `X-Yae-Provider` indica qué proveedor entregó el archivo. Para revisar un servicio por separado, podés fijar `MEDIA_PROVIDER=savetube` o `MEDIA_PROVIDER=prexzy` en el entorno del servidor. La selección automática es la opción predeterminada.
 
+Para sumar Jere-API como proveedor de MP4, guardá su clave en `JERE_API_KEY` como variable privada del servidor. El selector aplica un límite local de 200 intentos por 24 horas y respeta la cuota de la cuenta de Jere, que puede compartirse con otras aplicaciones. [Plan gratuito de Jere-API](https://api.jerexd.my.id/buyplan)
+
 ```js
 const endpoint = new URL('/mp4', 'https://yae-media-api.onrender.com')
 endpoint.searchParams.set('url', enlace)

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 const day = 24 * 60 * 60_000;
 const outputLimit = 40 * 1024 ** 2;
 const retryable = new Set([429, 500, 502, 503, 504]);
-const providerFormatErrors = new Set(['savetube_format', 'prexzy_format', 'missing_track']);
-const providerSizeErrors = new Set(['savetube_too_large', 'savetube_invalid_media', 'prexzy_too_large', 'provider_too_large']);
+const providerFormatErrors = new Set(['savetube_format', 'prexzy_format', 'jere_format', 'missing_track']);
+const providerSizeErrors = new Set(['savetube_too_large', 'savetube_invalid_media', 'prexzy_too_large', 'jere_too_large', 'provider_too_large']);
 
 function defaultError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
