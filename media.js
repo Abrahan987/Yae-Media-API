@@ -122,12 +122,56 @@ async function saveTubeSearch(query, signal) {
   }
 }
 
-function fullFileSize(header) {
-  const match = /^bytes 0-(\d+)\/(\d+)$/i.exec(header ?? '');
+function fullFileSize(header, offset = 0) {
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(header ?? '');
   if (!match) return null;
-  const size = Number(match[2]);
-  return Number.isSafeInteger(size) && size > 0 && Number(match[1]) === size - 1 ? size : null;
+  const size = Number(match[3]);
+  return Number.isSafeInteger(size) && size > offset && Number(match[1]) === offset && Number(match[2]) === size - 1 ? size : null;
 }
+
+async function fetchSaveTubeFile(url, signal, rangeHeaders = {}) {
+  // The observed file route streams the media directly. Do not follow redirects to an unvalidated origin.
+  return fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity', ...rangeHeaders } }).catch(error => {
+    signal.throwIfAborted();
+    const code = error.cause?.code;
+    if (typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)) console.warn('savetube-file-network', code);
+    throw new MediaError(502, 'savetube_download', 'No se pudo conectar con el archivo de SaveTube.');
+  });
+}
+
+async function rejectSaveTubeFile(response) {
+  await response.body?.cancel().catch(() => {});
+  console.warn('savetube-file-status', response.status);
+  if (response.status === 401 || response.status === 403) {
+    throw new MediaError(502, 'savetube_file_access', 'SaveTube no autorizó la entrega del archivo desde este servidor.');
+  }
+  if (response.status === 404 || response.status === 410) {
+    throw new MediaError(502, 'savetube_file_unavailable', 'El archivo temporal de SaveTube ya no está disponible. Reintentá en unos segundos.');
+  }
+  if (response.ok) {
+    throw new MediaError(502, 'savetube_incomplete', 'SaveTube no entregó el rango completo del archivo.');
+  }
+  const error = new MediaError(response.status === 429 ? 429 : 502, 'savetube_download', 'SaveTube no pudo entregar el archivo.');
+  if (response.status === 429) {
+    const retry = Number(response.headers.get('retry-after'));
+    error.retryAfter = Number.isSafeInteger(retry) && retry > 0 ? Math.min(retry, 3600) : 60;
+  }
+  throw error;
+}
+
+async function writeSaveTubeBody(body, path, limit, signal, offset = 0) {
+  let bytes = offset;
+  const meter = new Transform({ transform(chunk, _encoding, done) {
+    bytes += chunk.length;
+    if (bytes > limit) return done(new MediaError(413, 'savetube_too_large', 'El archivo de SaveTube supera el límite de tamaño.'));
+    done(null, chunk);
+  } });
+  await pipeline(body, meter, createWriteStream(path, { flags: offset ? 'a' : 'wx' }), { signal });
+  return bytes;
+}
+
+const mediaContentType = response => response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+const identityEncoding = response => (response.headers.get('content-encoding') ?? 'identity').toLowerCase() === 'identity';
 
 async function saveTubeTrack(track, path, limit, signal) {
   const url = track.url;
@@ -135,34 +179,12 @@ async function saveTubeTrack(track, path, limit, signal) {
       !/^\/api\/file\/[\w-]+$/.test(url.pathname)) {
     throw new MediaError(502, 'savetube_invalid_source', 'SaveTube devolvió una dirección de archivo incompatible.');
   }
-  // The observed file route streams the media directly. Do not follow redirects to an unvalidated origin.
-  const response = await fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity' } }).catch(error => {
-    signal.throwIfAborted();
-    const code = error.cause?.code;
-    if (typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)) console.warn('savetube-file-network', code);
-    throw new MediaError(502, 'savetube_download', 'No se pudo conectar con el archivo de SaveTube.');
-  });
+  const response = await fetchSaveTubeFile(url, signal);
   const rangeSize = response.status === 206 ? fullFileSize(response.headers.get('content-range')) : null;
   if ((response.status !== 200 && !rangeSize) || !response.body) {
-    await response.body?.cancel().catch(() => {});
-    console.warn('savetube-file-status', response.status);
-    if (response.status === 401 || response.status === 403) {
-      throw new MediaError(502, 'savetube_file_access', 'SaveTube no autorizó la entrega del archivo desde este servidor.');
-    }
-    if (response.status === 404 || response.status === 410) {
-      throw new MediaError(502, 'savetube_file_unavailable', 'El archivo temporal de SaveTube ya no está disponible. Reintentá en unos segundos.');
-    }
-    if (response.status === 206) {
-      throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó una respuesta parcial en lugar del archivo completo.');
-    }
-    const error = new MediaError(response.status === 429 ? 429 : 502, 'savetube_download', 'SaveTube no pudo entregar el archivo.');
-    if (response.status === 429) {
-      const retry = Number(response.headers.get('retry-after'));
-      error.retryAfter = Number.isSafeInteger(retry) && retry > 0 ? Math.min(retry, 3600) : 60;
-    }
-    throw error;
+    await rejectSaveTubeFile(response);
   }
-  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+  const type = mediaContentType(response);
   const contentLength = Number(response.headers.get('content-length') || 0);
   if (rangeSize && contentLength && rangeSize !== contentLength) {
     await response.body.cancel().catch(() => {});
@@ -173,18 +195,45 @@ async function saveTubeTrack(track, path, limit, signal) {
     await response.body.cancel();
     throw new MediaError(declared > limit ? 413 : 502, 'savetube_invalid_media', 'El archivo es demasiado grande o su formato no es compatible.');
   }
-  let bytes = 0;
-  const meter = new Transform({ transform(chunk, _encoding, done) {
-    bytes += chunk.length;
-    if (bytes > limit) return done(new MediaError(413, 'savetube_too_large', 'El archivo de SaveTube supera el límite de tamaño.'));
-    done(null, chunk);
-  } });
+  let bytes;
   try {
-    await pipeline(response.body, meter, createWriteStream(path, { flags: 'wx' }), { signal });
+    bytes = await writeSaveTubeBody(response.body, path, limit, signal);
   } catch (error) {
     signal.throwIfAborted();
     if (!(error instanceof TypeError)) throw error;
-    throw new MediaError(502, 'savetube_incomplete', 'Se interrumpió la descarga desde SaveTube.');
+    const interrupted = new MediaError(502, 'savetube_incomplete', 'Se interrumpió la descarga desde SaveTube.');
+    if (!Number.isSafeInteger(declared) || declared <= 0 || !identityEncoding(response) ||
+        response.headers.get('accept-ranges')?.toLowerCase() === 'none') throw interrupted;
+    const partial = await stat(path).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    const offset = partial?.size ?? 0;
+    if (!partial?.isFile() || !offset || offset >= declared) throw interrupted;
+    const etag = response.headers.get('etag');
+    const validator = /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag ?? '') ? etag : null;
+    const resumed = await fetchSaveTubeFile(url, signal, {
+      Range: `bytes=${offset}-`,
+      ...(validator ? { 'If-Range': validator } : {})
+    });
+    if (resumed.status !== 206 || !resumed.body) await rejectSaveTubeFile(resumed);
+    const resumedLength = resumed.headers.get('content-length');
+    const resumedType = mediaContentType(resumed);
+    if (!identityEncoding(resumed) || fullFileSize(resumed.headers.get('content-range'), offset) !== declared ||
+        (resumedLength !== null && Number(resumedLength) !== declared - offset) ||
+        (resumedType && resumedType !== type && resumedType !== 'application/octet-stream') ||
+        (validator && resumed.headers.has('etag') && resumed.headers.get('etag') !== validator)) {
+      await resumed.body.cancel().catch(() => {});
+      throw interrupted;
+    }
+    try {
+      await writeSaveTubeBody(resumed.body, path, declared, signal, offset);
+      bytes = (await stat(path)).size;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof TypeError) throw interrupted;
+      throw error;
+    }
   }
   if (!bytes || (declared && bytes !== declared)) {
     throw new MediaError(502, 'savetube_incomplete', 'SaveTube entregó un archivo incompleto.');

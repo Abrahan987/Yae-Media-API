@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { writeFile, readFile, mkdtemp, rm } from 'node:fs/promises';
+import { writeFile, readFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { makeServer } from '../server.js';
 import { videoId, publicMediaUrl, mediaStore, MediaError, download } from '../media.js';
@@ -12,6 +13,18 @@ import { videoId, publicMediaUrl, mediaStore, MediaError, download } from '../me
 const run = promisify(execFile);
 const id = 'BaW_jenozKc';
 const address = 'https://youtu.be/' + id;
+
+function interruptedBody(prefix, path) {
+  return new ReadableStream({ async start(controller) {
+    controller.enqueue(prefix);
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const size = (await stat(path).catch(() => null))?.size;
+      if (size === prefix.length) break;
+      await delay(10);
+    }
+    controller.error(new TypeError('test source socket closed'));
+  } });
+}
 
 async function serve(t, server) {
   server.listen(0, '127.0.0.1');
@@ -144,6 +157,9 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
   const videoRoute = '/api/file/test-video';
   const audioRoute = '/api/file/test-audio';
   const calls = [];
+  const audioOffset = Math.floor(audioBytes.length / 2);
+  const audioTag = '"test-immutable-track"';
+  let interruptAudio;
 
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input);
@@ -163,16 +179,30 @@ test('convierte audio de SaveTube a MP3 y reúne pistas separadas en un MP4', as
     const video = url.pathname === videoRoute;
     const bytes = video ? videoBytes : audioBytes;
     const headers = { 'Content-Type': video ? 'video/mp4' : 'audio/mp4', 'Content-Length': String(bytes.length) };
+    if (!video && interruptAudio) {
+      headers.ETag = audioTag;
+      if (!options.headers.Range) {
+        const broken = interruptedBody(bytes.subarray(0, audioOffset), join(dir, 'source-audio.bin'));
+        return new Response(broken, { headers });
+      }
+      assert.equal(options.headers.Range, `bytes=${audioOffset}-`);
+      assert.equal(options.headers['If-Range'], audioTag);
+      assert.equal(options.headers['Accept-Encoding'], 'identity');
+      headers['Content-Range'] = `bytes ${audioOffset}-${bytes.length - 1}/${bytes.length}`;
+      headers['Content-Length'] = String(bytes.length - audioOffset);
+      return new Response(bytes.subarray(audioOffset), { status: 206, headers });
+    }
     if (!video) headers['Content-Range'] = `bytes 0-${bytes.length - 1}/${bytes.length}`;
     return new Response(bytes, { status: video ? 200 : 206, headers });
   });
 
   for (const format of ['mp3', 'mp4']) {
+    interruptAudio = format === 'mp3';
     calls.length = 0;
     const media = await download(id, format, dir, new AbortController().signal);
     assert.ok(media.size > 0);
     assert.equal(calls[0], '/api/download');
-    assert.deepEqual(calls.slice(1).sort(), format === 'mp3' ? [audioRoute] : [audioRoute, videoRoute]);
+    assert.deepEqual(calls.slice(1).sort(), format === 'mp3' ? [audioRoute, audioRoute] : [audioRoute, videoRoute]);
     const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', media.path]);
     const codecs = JSON.parse(probe.stdout).streams.map(stream => stream.codec_name);
     assert.deepEqual(codecs.sort(), format === 'mp3' ? ['mp3'] : ['aac', 'h264']);
