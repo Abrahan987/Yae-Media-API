@@ -2,7 +2,7 @@
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
 const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API'],
-  ['yt-dlp', 'yt-dlp'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'],
+  ['stellar', 'Stellar'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'],
   ['local', 'Catálogo local'], ['direct', 'Archivo directo']]);
 const transferIdleTimeout = 30_000;
 const mediaTimeout = 180_000;

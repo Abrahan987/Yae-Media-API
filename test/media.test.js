@@ -194,6 +194,11 @@ test('convierte pistas de SaveTube y de Prexzy a MP3 y MP4 con audio', async t =
 
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input);
+    if (url.origin === 'https://stellarwa.xyz') {
+      assert.ok(useBackup);
+      assert.equal(url.pathname, '/youtube');
+      return new Response(null, { status: 503 });
+    }
     if (url.origin === 'https://prexzyapis.com') {
       assert.ok(useBackup);
       assert.equal(url.pathname, '/download/ytdlv3');

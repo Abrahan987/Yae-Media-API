@@ -110,9 +110,9 @@ Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) au
 
 ## Descargas de YouTube
 
-`/play`, `/mp3` y `/mp4` eligen automáticamente entre SaveTube y Prexzy según los resultados recientes para cada formato. Ante una respuesta lenta, una sola solicitud de respaldo puede competir con la original. La API entrega el primer archivo completo que valida y cancela la otra descarga. Cuando un proveedor devuelve pistas separadas, FFmpeg las une o convierte. Los límites son 30 minutos y 40 MiB por archivo final. Usá estas rutas para contenido que tengas permiso de descargar y distribuir.
+`/play`, `/mp3` y `/mp4` usan primero el servicio público de Stellar para los videos de YouTube. Yae recibe el archivo por partes y lo prepara con FFmpeg. Cuando la respuesta de audio contiene AAC, Yae la convierte a MP3 de 128 kbps. Para video entrega MP4 con H.264 y AAC. Los límites son 30 minutos y 40 MiB por archivo final. Usá estas rutas para contenido que tengas permiso de descargar y distribuir.
 
-`X-Yae-Provider` indica qué proveedor entregó el archivo. En selección automática, cuando se agotan los proveedores por un fallo de entrega, la API pública hace un intento directo con yt-dlp sin cookies. Si funciona, la cabecera indica `yt-dlp`. Los bots siguen pasando solo el enlace o ID. Para probar un servicio por separado, podés fijar `MEDIA_PROVIDER=savetube` o `MEDIA_PROVIDER=prexzy` en el entorno del servidor.
+`X-Yae-Provider` indica qué proveedor entregó el archivo. Cuando una falla temporal impide que Stellar lo entregue, la API intenta con sus proveedores de respaldo. Si el proveedor exige acceso o limita las solicitudes, Yae devuelve ese estado. Los bots siguen pasando el enlace o ID. Para probar un servicio por separado, podés fijar `MEDIA_PROVIDER=savetube` o `MEDIA_PROVIDER=prexzy` en el entorno del servidor.
 
 Para sumar Jere-API como proveedor de MP4, guardá su clave en `JERE_API_KEY` como variable privada del servidor. El selector aplica un límite local de 200 intentos por 24 horas y respeta la cuota de la cuenta de Jere, que puede compartirse con otras aplicaciones. [Plan gratuito de Jere-API](https://api.jerexd.my.id/buyplan)
 
@@ -157,7 +157,7 @@ await sock.sendMessage(jid, { audio: { url: endpoint.href }, mimetype: 'audio/mp
 
 Para agregar música propia o con permiso de distribución, guardá `Artista - Título.mp3` o `.wav` en `tracks/` y desplegá el commit. La búsqueda admite cambios de mayúsculas, tildes y orden de palabras. Si hay varias coincidencias, la API devuelve `409 ambiguous_query` para que el usuario precise el título. Los MP3 del catálogo se sirven directamente y los WAV se convierten en el servidor.
 
-Si la canción no está en el catálogo, yt-dlp busca el primer resultado por título y la API descarga ese enlace con un proveedor disponible. Si la búsqueda por nombre falla, podés pasar el enlace de YouTube directamente.
+Si la canción no está en el catálogo, Yae busca por título en Stellar y prepara el audio del primer resultado disponible. `/search/yt?query=TEXTO` usa el mismo buscador y devuelve hasta cinco resultados.
 
 ## Despliegue
 
@@ -205,7 +205,7 @@ async function enviarMedia(sock, jid, base, enlace, formato) {
 
 La primera solicitud prepara el archivo en disco y luego lo transmite por partes. El MP4 prioriza una pista que ya incluya audio para evitar conversiones, o combina pistas compatibles cuando es necesario. Las solicitudes simultáneas del mismo video y formato comparten el trabajo. La caché local conserva resultados recientes hasta 10 minutos, con un presupuesto de 256 MiB. Una descarga activa conserva su archivo hasta que termina de enviarse.
 
-Por defecto se preparan dos archivos distintos a la vez. Ajustá `MEDIA_WORKERS` según la capacidad de tu instancia. Si ambos trabajadores están ocupados podés seguir descargando archivos en caché. Una solicitud nueva recibe `503` con `Retry-After` y se puede reintentar. Cada preparación tiene un plazo de 110 segundos. El intento directo con yt-dlp tiene un máximo adicional de 45 segundos dentro de ese mismo plazo. En Render Free, un arranque en frío puede demorar la primera petición.
+Por defecto se preparan dos archivos distintos a la vez. Ajustá `MEDIA_WORKERS` según la capacidad de tu instancia. Si ambos trabajadores están ocupados podés seguir descargando archivos en caché. Una solicitud nueva recibe `503` con `Retry-After` y se puede reintentar. Cada preparación tiene un plazo de 110 segundos. El intento con Stellar dispone de hasta 50 segundos dentro de ese plazo. En Render Free, un arranque en frío puede demorar la primera petición.
 
 Los errores devuelven JSON con `error` y `message`. El bot debe comprobar el estado HTTP antes de tratar el cuerpo como audio o video. Si SaveTube rechaza la solicitud o reporta verificación en el origen, la API responde `502` con `savetube_access`.
 

@@ -12,7 +12,7 @@ import { resolveSaveTube, SAVETUBE_AUDIO_LIMIT, SAVETUBE_VIDEO_LIMIT } from './s
 import { isPrexzyFile, resolvePrexzy } from './prexzy.js';
 import { isJereFile, resolveJere } from './jere.js';
 import { createProviderRouter } from './provider-routing.js';
-import { downloadPublicYoutube } from './youtube-public.js';
+import { searchYoutube } from './search-youtube.js';
 import { downloadSocialVideo } from './social-download.js';
 import { parseSocialVideo, resolveSocialVideo } from './social-urls.js';
 
@@ -60,7 +60,20 @@ const exec = promisify(execFile);
 const fileHosts = new Set(['raw.githubusercontent.com', 'upload.wikimedia.org', 'storage.googleapis.com', 'media.w3.org']);
 const filePath = /\.(?:mp[34]|m4[av]|webm|mov|mkv|wav|ogg|ogv|oga|flac)$/i;
 const localMediaReader = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp3,matroska,webm,wav,ogg,flac,aac'];
-const saveTubeOutputLimit = 40 * 1024 ** 2;
+const maxOutputBytes = 40 * 1024 ** 2;
+const stellarOrigin = 'https://stellarwa.xyz';
+const stellarYoutube = {
+  name: 'stellar', label: 'Stellar', audioLimit: maxOutputBytes, videoLimit: maxOutputBytes,
+  headers: { Referer: stellarOrigin + '/youtube', 'User-Agent': 'Mozilla/5.0' },
+  accepts: url => url.origin === stellarOrigin && url.pathname === '/youtube',
+  resolve(id, format) {
+    const url = new URL('/youtube', stellarOrigin);
+    url.searchParams.set('format', format);
+    url.searchParams.set('url', 'https://www.youtube.com/watch?v=' + id);
+    return format === 'mp3' ? { audio: { url } } : { video: { url } };
+  }
+};
+let stellarRetryAt = 0;
 const sources = {
   savetube: {
     name: 'savetube', label: 'SaveTube', resolve: resolveSaveTube,
@@ -136,22 +149,10 @@ async function convertPublicFile(url, format, directory, signal) {
   }
 }
 
-async function saveTubeSearch(query, signal) {
-  const lookup = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
-  try {
-    const { stdout } = await exec('yt-dlp', ['--ignore-config', '--no-plugin-dirs', '--skip-download',
-      '--flat-playlist', '--dump-single-json', '--no-cache-dir', '--js-runtimes', 'node',
-      '--socket-timeout', '10', '--retries', '0', '--', 'ytsearch1:' + query],
-    { signal: lookup, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, windowsHide: true });
-    const id = JSON.parse(stdout).entries?.[0]?.id;
-    if (typeof id === 'string' && validId.test(id)) return id;
-    throw new MediaError(404, 'track_not_found', 'La búsqueda no encontró un video.');
-  } catch (error) {
-    signal.throwIfAborted();
-    if (error instanceof MediaError) throw error;
-    if (lookup.aborted) throw new MediaError(504, 'search_timeout', 'La búsqueda tardó demasiado. También podés pasar un enlace de YouTube.');
-    throw new MediaError(502, 'search_unavailable', 'La búsqueda no está disponible. Probá con un enlace de YouTube.');
-  }
+async function firstYoutubeResult(query, signal) {
+  const [first] = await searchYoutube(query, signal);
+  if (!first) throw new MediaError(404, 'track_not_found', 'La búsqueda no encontró un video.');
+  return first.id;
 }
 
 function fullFileSize(header, offset = 0) {
@@ -162,7 +163,7 @@ function fullFileSize(header, offset = 0) {
 }
 
 async function fetchProviderFile(source, url, signal, rangeHeaders = {}) {
-  const headers = { 'Accept-Encoding': 'identity', ...rangeHeaders };
+  const headers = { ...source.headers, 'Accept-Encoding': 'identity', ...rangeHeaders };
   try {
     if (!source.redirects) return await fetch(url, { signal, redirect: 'error', headers });
     // Jere's signed media uses a Googlevideo redirector. Validate every hop before sending a request.
@@ -345,8 +346,8 @@ async function downloadProvider(source, {id, format, directory, output, signal, 
   const transferDeadline = AbortSignal.timeout(75_000);
   const transfer = AbortSignal.any([signal, cancel.signal, transferDeadline]);
   const jobs = [];
-  if (video) jobs.push(downloadTrack(source, video, inputVideo, SAVETUBE_VIDEO_LIMIT, transfer));
-  if (audio) jobs.push(downloadTrack(source, audio, inputAudio, SAVETUBE_AUDIO_LIMIT, transfer));
+  if (video) jobs.push(downloadTrack(source, video, inputVideo, source.videoLimit ?? SAVETUBE_VIDEO_LIMIT, transfer));
+  if (audio) jobs.push(downloadTrack(source, audio, inputAudio, source.audioLimit ?? SAVETUBE_AUDIO_LIMIT, transfer));
   let conversionDeadline;
   let probes = [];
   try {
@@ -381,9 +382,9 @@ async function downloadProvider(source, {id, format, directory, output, signal, 
       args.push('-c:a', audioStream.codec_name === 'aac' ? 'copy' : 'aac', '-movflags', '+faststart', '-shortest');
     }
     // Stop oversized encodes early. A file exceeding the public cap is still rejected below.
-    await exec('ffmpeg', [...args, '-map_metadata', '-1', '-fs', String(saveTubeOutputLimit + 1024 ** 2), output],
+    await exec('ffmpeg', [...args, '-map_metadata', '-1', '-fs', String(maxOutputBytes + 1024 ** 2), output],
       { signal: encode, killSignal: 'SIGKILL' });
-    if ((await stat(output)).size > saveTubeOutputLimit) {
+    if ((await stat(output)).size > maxOutputBytes) {
       throw trackError(source, 413, 'too_large', 'El archivo final supera los 40 MiB permitidos para Yae.');
     }
   } catch (error) {
@@ -429,44 +430,37 @@ const routeDownload = createProviderRouter(Object.values(sources).map(source => 
   validate: validateProviderMedia
 });
 
-const providerFileFailure = /^(savetube|prexzy|jere)_(download|file_unavailable|incomplete|upstream)$/;
-const providerTimeout = /^(savetube|prexzy|jere)_(timeout|transfer_idle|transfer_timeout)$/;
-
-export function withAnonymousYoutubeFallback(primary, fallback = downloadPublicYoutube) {
-  let cooldownUntil = 0;
-  return async function downloadYoutube(id, format, directory, signal, timings) {
-    try {
-      return await primary(id, format, directory, signal, timings);
-    } catch (error) {
-      signal.throwIfAborted();
-      const failedTransfer = error.status === 502 && providerFileFailure.test(error.code);
-      const timedOut = error.status === 504 && providerTimeout.test(error.code);
-      if (!failedTransfer && !timedOut) throw error;
-    }
-    const retry = Math.ceil((cooldownUntil - Date.now()) / 1000);
-    if (retry > 0) {
-      const error = new MediaError(429, 'ytdlp_rate_limit', 'YouTube limitó temporalmente las descargas directas.');
-      error.retryAfter = retry;
-      throw error;
-    }
-    const output = join(directory, 'media.' + format);
-    try {
-      await fallback({ id, format, directory, output, signal, timings });
-      await validateProviderMedia(output, format, signal);
-    } catch (cause) {
-      signal.throwIfAborted();
-      const error = asMediaError(cause);
-      if (error?.status === 429 && Number.isSafeInteger(error.retryAfter) && error.retryAfter > 0) {
-        cooldownUntil = Date.now() + error.retryAfter * 1000;
-      }
-      throw error;
-    }
-    timings.provider = 'yt-dlp';
+async function downloadYoutube(id, format, directory, output, signal, timings) {
+  const provider = process.env.MEDIA_PROVIDER;
+  if (Object.hasOwn(sources, provider) && !sources[provider].dailyLimit) {
+    await downloadProvider(sources[provider], { id, format, directory, output, signal, timings });
+    timings.provider = provider;
     return output;
-  };
-}
+  }
 
-const downloadYoutube = withAnonymousYoutubeFallback(routeDownload);
+  const remainingCooldown = Math.ceil((stellarRetryAt - Date.now()) / 1000);
+  if (remainingCooldown > 0) {
+    const error = new MediaError(429, 'stellar_rate_limited', 'Stellar limitó temporalmente las solicitudes.');
+    error.retryAfter = remainingCooldown;
+    throw error;
+  }
+  const stellarDeadline = AbortSignal.timeout(50_000);
+  const attempt = AbortSignal.any([signal, stellarDeadline]);
+  try {
+    await downloadProvider(stellarYoutube, { id, format, directory, output, signal: attempt, timings });
+    timings.provider = stellarYoutube.name;
+    return output;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error.status === 429 && Number.isSafeInteger(error.retryAfter) && error.retryAfter > 0) {
+      stellarRetryAt = Math.max(stellarRetryAt, Date.now() + error.retryAfter * 1000);
+    }
+    const unavailable = [502, 503, 504].includes(error.status) &&
+      error.code !== 'storage_busy' && !error.code?.endsWith('_access');
+    if (!stellarDeadline.aborted && !unavailable) throw error;
+    return routeDownload(id, format, directory, signal, timings);
+  }
+}
 
 async function downloadSocial(id, format, directory, output, signal, timings) {
   const [, platform, input] = /^social:(instagram|facebook|tiktok):(.+)$/.exec(id) ?? [];
@@ -501,14 +495,8 @@ export async function download(id, format, directory, signal, timings = {}) {
   } else if (id.startsWith('https:')) {
     await convertPublicFile(id, format, directory, signal);
   } else if (validId.test(id) || id.startsWith('search:')) {
-    const video = id.startsWith('search:') ? await saveTubeSearch(id.slice(7), signal) : id;
-    const provider = process.env.MEDIA_PROVIDER;
-    if (Object.hasOwn(sources, provider) && !sources[provider].dailyLimit) {
-      await downloadProvider(sources[provider], { id: video, format, directory, output: path, signal, timings });
-      timings.provider = provider;
-    } else {
-      path = await downloadYoutube(video, format, directory, signal, timings);
-    }
+    const video = id.startsWith('search:') ? await firstYoutubeResult(id.slice(7), signal) : id;
+    path = await downloadYoutube(video, format, directory, path, signal, timings);
   } else {
     throw new MediaError(400, 'invalid_url', 'No se reconoció el origen del archivo.');
   }
