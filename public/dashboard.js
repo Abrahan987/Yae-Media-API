@@ -1,26 +1,38 @@
 'use strict';
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
-const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API']]);
+const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API'], ['local', 'Catálogo local'], ['direct', 'Archivo directo']]);
 const transferIdleTimeout = 30_000;
+const mediaTimeout = 180_000;
+const stickerTimeout = 85_000;
+const jsonTimeout = 70_000;
+const hostedReaction = /^\/reacciones\/archivos\/[a-f0-9]{64}\.mp4$/;
 const endpoints = {
-  mp3: { path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Descarga el audio de YouTube en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
-  mp4: { path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Descarga el video de YouTube con audio.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: 180_000 },
-  play: { path: '/play', param: 'q', label: 'Nombre de la canción o enlace', sample: 'Yae Prueba', help: 'Busca en el catálogo o pega un enlace de YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: 180_000 },
-  brat: { path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: 85_000 },
-  bratv: { path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'Las palabras aparecen una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: 85_000 }
+  play: { title: 'Buscar audio', group: 'media', path: '/play', param: 'q', label: 'Canción, enlace o ID', sample: 'Yae Prueba', help: 'Busca por título en el catálogo de Yae o en YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
+  mp3: { title: 'Convertir a MP3', group: 'media', path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve el audio del enlace en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
+  mp4: { title: 'Descargar MP4', group: 'media', path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve un MP4 con pista de sonido.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  brat: { title: 'Sticker Brat', group: 'stickers', path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'WebP estático de 512 × 512. Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: stickerTimeout },
+  bratv: { title: 'Sticker BratV', group: 'stickers', path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'WebP animado en el que aparecen las palabras una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: stickerTimeout },
+  bratvideo: { title: 'Brat animado en video', group: 'stickers', path: '/canvas/bratvideo', param: 'text', label: 'Texto de la animación', sample: 'hola soy Yae', help: 'Devuelve la animación Brat en formato MP4.', limit: 160, file: 'bratv.mp4', mime: 'video/mp4', timeout: stickerTimeout },
+  reactions: { title: 'Catálogo de reacciones', group: 'reactions', path: '/reacciones', help: 'Lista las categorías y su cantidad de videos.', timeout: jsonTimeout },
+  category: { title: 'Videos por categoría', group: 'reactions', path: '/reacciones/:id', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'alegria', help: 'Por ejemplo alegria, angry o chocar-los-cinco.', limit: 48, timeout: jsonTimeout },
+  random: { title: 'Reacción al azar', group: 'reactions', path: '/reacciones/:id/aleatoria', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'enojo', help: 'Devuelve un enlace elegido al azar de esa categoría.', limit: 48, timeout: jsonTimeout },
+  status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
+  health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout }
 };
 const themes = {
-  night: { label: 'Noche', background: '#100d18' },
-  sakura: { label: 'Sakura', background: '#f8eff5' },
-  jade: { label: 'Jade', background: '#0e1717' }
+  night: { label: 'Noche', background: '#14101d' },
+  sakura: { label: 'Sakura', background: '#fff4fb' },
+  jade: { label: 'Jade', background: '#101e1d' }
 };
 const sizes = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
+const checkTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 const byId = id => document.getElementById(id);
 const form = byId('request-form');
 const input = byId('parameter');
-const routeButtons = [...document.querySelectorAll('#routes [data-route]')];
+const routes = byId('routes');
+const filterButtons = [...document.querySelectorAll('#route-filters button')];
 const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const exampleButton = byId('example');
@@ -42,7 +54,7 @@ const healthBadge = byId('health-badge');
 const healthLabel = byId('health-label');
 const healthTime = byId('health-time');
 const refreshButton = byId('refresh-health');
-let selected = 'mp3';
+let selected = 'play';
 let pending;
 let healthRequest;
 let objectUrl;
@@ -59,6 +71,7 @@ for (const button of themeButtons) {
   button.addEventListener('click', () => {
     const key = button.dataset.themeChoice;
     setTheme(key);
+    button.closest('details').open = false;
     try { localStorage.setItem('yae-dashboard-theme', key); } catch {}
   });
 }
@@ -78,7 +91,9 @@ function fileSize(bytes) {
 }
 
 function setResult(state, description, meta = '') {
+  const labels = { empty: 'En espera', loading: 'En curso', cancelled: 'Cancelada', error: 'Error', success: 'Completada' };
   result.dataset.state = state;
+  byId('response-badge').textContent = labels[state];
   message.textContent = description;
   responseMeta.textContent = meta;
 }
@@ -114,17 +129,64 @@ function resetRequest() {
 function selectRoute(key) {
   if (!Object.hasOwn(endpoints, key)) return;
   const endpoint = endpoints[key];
-  const sameParameter = endpoint.param === endpoints[selected].param;
+  const previous = endpoints[selected];
+  const sameParameter = endpoint.param === previous.param && endpoint.segment === previous.segment;
   selected = key;
   resetRequest();
-  for (const button of routeButtons) button.setAttribute('aria-pressed', String(button.dataset.route === key));
+  for (const button of routes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.route === key));
   byId('current-endpoint').textContent = endpoint.path;
-  byId('parameter-label').textContent = endpoint.label;
+  byId('parameter-field').hidden = !endpoint.label;
+  byId('parameter-label').textContent = endpoint.label ?? '';
   byId('parameter-help').textContent = endpoint.help;
+  byId('copy-feedback').textContent = '';
+  exampleButton.hidden = !endpoint.sample;
   if (!sameParameter) input.value = '';
-  input.placeholder = endpoint.param === 'url' ? 'https://youtu.be/…' : endpoint.sample;
+  input.placeholder = endpoint.param === 'url' ? 'https://youtu.be/…' : (endpoint.sample ?? '');
   input.inputMode = endpoint.param === 'url' ? 'url' : 'text';
-  input.maxLength = endpoint.limit;
+  input.maxLength = endpoint.limit ?? 0;
+}
+
+function renderRoutes(group = 'all') {
+  const entries = Object.entries(endpoints).filter(([, endpoint]) => group === 'all' || endpoint.group === group);
+  const buttons = entries.map(([key, endpoint]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.route = key;
+    const method = document.createElement('span');
+    method.className = 'method';
+    method.textContent = 'GET';
+    const label = document.createElement('span');
+    const name = document.createElement('strong');
+    const path = document.createElement('code');
+    name.textContent = endpoint.title;
+    path.textContent = endpoint.path;
+    label.append(name, path);
+    button.append(method, label);
+    button.addEventListener('click', () => selectRoute(key));
+    return button;
+  });
+  routes.replaceChildren(...buttons);
+  byId('endpoint-count').textContent = entries.length + ' rutas';
+  selectRoute(entries.some(([key]) => key === selected) ? selected : entries[0][0]);
+}
+
+function requestUrl(endpoint, value) {
+  if (endpoint.segment) {
+    if (!/^[a-z0-9-]+$/.test(value)) throw new Error('Usá un identificador como alegria o chocar-los-cinco.');
+    return new URL(endpoint.path.replace(':id', value), location.origin);
+  }
+  const url = new URL(endpoint.path, location.origin);
+  if (endpoint.param) {
+    if (!value) throw new Error('Escribí un valor para enviar la solicitud.');
+    url.searchParams.set(endpoint.param, value);
+  }
+  return url;
+}
+
+function showJson(value) {
+  const output = document.createElement('pre');
+  output.textContent = JSON.stringify(value, null, 2);
+  preview.replaceChildren(output);
 }
 
 function showFile(blob, type, endpoint) {
@@ -164,7 +226,7 @@ async function readError(response) {
   const detail = [body?.message, body?.error?.message, body?.error].find(value => typeof value === 'string' && value.trim());
   const seconds = retrySeconds(response);
   const retry = seconds ? 'Puedes reintentar en ' + elapsed(seconds * 1000) + '.' : '';
-  return [detail || fallback, retry].filter(Boolean).join(' ');
+  return { message: [detail || fallback, retry].filter(Boolean).join(' '), body };
 }
 
 function setDeadline(request, timeout) {
@@ -284,9 +346,31 @@ async function receiveFile(response, type, request) {
   return new Blob(chunks, { type });
 }
 
-for (const button of routeButtons) button.addEventListener('click', () => selectRoute(button.dataset.route));
+for (const button of filterButtons) {
+  button.addEventListener('click', () => {
+    for (const option of filterButtons) option.setAttribute('aria-pressed', String(option === button));
+    renderRoutes(button.dataset.filter);
+  });
+}
 exampleButton.addEventListener('click', () => { input.value = endpoints[selected].sample; input.focus(); });
-clearButton.addEventListener('click', () => { form.reset(); resetRequest(); input.focus(); });
+clearButton.addEventListener('click', () => {
+  form.reset();
+  resetRequest();
+  byId('copy-feedback').textContent = '';
+  (input.closest('[hidden]') ? sendButton : input).focus();
+});
+byId('copy-request').addEventListener('click', async () => {
+  const feedback = byId('copy-feedback');
+  const route = selected;
+  try {
+    const endpoint = endpoints[route];
+    const url = requestUrl(endpoint, input.value.trim() || endpoint.sample || '');
+    await navigator.clipboard.writeText(url.href);
+    if (selected === route) feedback.textContent = 'URL copiada.';
+  } catch {
+    if (selected === route) feedback.textContent = 'No se pudo copiar la URL.';
+  }
+});
 cancelButton.addEventListener('click', () => {
   clearPending();
   setResult('cancelled', 'Solicitud cancelada. Puedes volver a enviarla.');
@@ -296,10 +380,11 @@ cancelButton.addEventListener('click', () => {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (pending) return;
-  const value = input.value.trim();
-  if (!value) { setResult('error', 'Escribe un valor para probar el endpoint.'); return; }
   const endpoint = endpoints[selected];
   resetRequest();
+  let url;
+  try { url = requestUrl(endpoint, input.value.trim()); }
+  catch (error) { setResult('error', error.message); input.focus(); return; }
   const request = { controller: new AbortController(), start: performance.now(), receiving: false };
   pending = request;
   setBusy(true);
@@ -307,15 +392,30 @@ form.addEventListener('submit', async event => {
   const tick = showWaiting(request);
   setDeadline(request, endpoint.timeout);
   try {
-    const params = new URLSearchParams({ [endpoint.param]: value });
-    const response = await fetchEndpoint(endpoint.path + '?' + params, request);
+    const response = await fetchEndpoint(url, request);
     if (pending !== request) return;
     if (!response.ok) {
       const detail = await readError(response);
-      if (pending === request) setResult('error', detail, metaFor(response, request.start));
+      if (pending === request) {
+        setResult('error', detail.message, metaFor(response, request.start));
+        if (detail.body) showJson(detail.body);
+      }
       return;
     }
     const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
+    if (!endpoint.mime) {
+      if (type !== 'application/json') {
+        await response.body?.cancel();
+        if (pending === request) setResult('error', 'La API respondió con un formato inesperado.', metaFor(response, request.start));
+        return;
+      }
+      const payload = await response.json();
+      if (pending === request) {
+        showJson(payload);
+        setResult('success', 'Respuesta JSON recibida.', metaFor(response, request.start));
+      }
+      return;
+    }
     if (type.includes('json') || type.startsWith('text/')) {
       await response.body?.cancel();
       if (pending === request) setResult('error', 'El servicio respondió sin devolver el archivo.', metaFor(response, request.start));
@@ -347,29 +447,62 @@ form.addEventListener('submit', async event => {
   }
 });
 
+function setHealth(state, label) {
+  healthBadge.dataset.state = state;
+  healthLabel.textContent = label;
+  const status = byId('status-api');
+  status.dataset.state = state;
+  status.textContent = state === 'ready' ? 'Operativa' : label;
+}
+
+function renderServiceStatus(services) {
+  const names = { api: 'API HTTP', reacciones: 'Reacciones', stickers: 'Stickers', descargas: 'Descargas externas' };
+  const labels = { operativo: 'Operativo', sin_contenido: 'Sin contenido', sin_verificar: 'Sin comprobación activa' };
+  const rows = Object.entries(services).map(([key, service]) => {
+    const row = document.createElement('div');
+    row.className = 'service-row';
+    const name = document.createElement('span');
+    const status = document.createElement('strong');
+    name.textContent = names[key] ?? key;
+    status.textContent = labels[service.estado] ?? 'Estado desconocido';
+    status.dataset.state = service.estado;
+    row.append(name, status);
+    return row;
+  });
+  byId('service-list').replaceChildren(...rows);
+}
+
 async function refreshHealth() {
   if (healthRequest) return;
   const controller = new AbortController();
   healthRequest = controller;
   refreshButton.disabled = true;
-  healthBadge.dataset.state = 'pending';
-  healthLabel.textContent = 'Comprobando API';
-  healthTime.textContent = '';
+  setHealth('pending', 'Comprobando…');
   const start = performance.now();
-  const slow = setTimeout(() => { if (healthRequest === controller) healthLabel.textContent = 'Esperando a la API'; }, 6000);
-  const deadline = setTimeout(() => controller.abort(), 70_000);
+  const checked = byId('health-checked');
+  const slow = setTimeout(() => {
+    if (healthRequest === controller) checked.textContent = 'Esperando a que responda el servidor…';
+  }, 6000);
+  const deadline = setTimeout(() => controller.abort(), jsonTimeout);
   try {
-    const response = await fetch('/health', { cache: 'no-store', signal: controller.signal });
+    const response = await fetch('/status', { cache: 'no-store', signal: controller.signal });
     const status = await response.json();
     if (!response.ok || status.ok !== true) throw new Error('unavailable');
     if (healthRequest !== controller) return;
-    healthBadge.dataset.state = 'ready';
-    healthLabel.textContent = 'API operativa';
+    setHealth('ready', 'API operativa');
     healthTime.textContent = elapsed(performance.now() - start);
+    checked.textContent = 'Última comprobación a las ' + checkTime.format(new Date());
+    byId('status-uptime').textContent = 'Activa hace ' + elapsed(status.uptimeSegundos * 1000);
+    byId('status-categories').textContent = sizes.format(status.catalogo.categorias);
+    byId('status-clips').textContent = sizes.format(status.catalogo.videos);
+    renderServiceStatus(status.servicios);
   } catch {
     if (healthRequest !== controller) return;
-    healthBadge.dataset.state = 'offline';
-    healthLabel.textContent = 'Sin respuesta';
+    setHealth('offline', 'Sin respuesta');
+    healthTime.textContent = '—';
+    checked.textContent = 'No se pudo verificar el estado en este momento.';
+    byId('status-uptime').textContent = 'Tiempo activo sin verificar';
+    byId('service-list').textContent = 'Volvé a intentar para consultar los servicios.';
   } finally {
     clearTimeout(slow);
     clearTimeout(deadline);
@@ -380,62 +513,214 @@ async function refreshHealth() {
   }
 }
 
-async function loadReactionCatalog() {
+function setupReactionCatalog() {
   const select = byId('reaction-category');
+  const filter = byId('reaction-filter');
   const links = byId('reaction-links');
   const status = byId('reaction-status');
+  const title = byId('reaction-name');
   const endpoint = byId('reaction-endpoint');
-  let generation = 0;
+  const stage = byId('reaction-stage');
+  const video = byId('reaction-video');
+  const direct = byId('reaction-file');
+  const retry = byId('reaction-retry');
+  const random = byId('reaction-random');
+  let catalog = [];
+  let categoryRequest;
+  let clips = [];
+  let randomRequest;
+  let retryRequest;
 
-  async function getCatalog(path) {
-    const response = await fetch(path, { signal: AbortSignal.timeout(12_000) });
+  async function getCatalog(path, controller) {
+    const timeout = AbortSignal.timeout(20_000);
+    const signal = controller ? AbortSignal.any([timeout, controller.signal]) : timeout;
+    const response = await fetch(path, { signal, cache: 'no-store' });
     if (!response.ok) throw new Error('No se pudo consultar el catálogo.');
     return response.json();
   }
 
+  function stopVideo() {
+    stage.hidden = true;
+    if (!video.hasAttribute('src')) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  function playClip(url) {
+    direct.href = url.href;
+    if (video.src !== url.href) video.src = url.href;
+    stage.hidden = false;
+    for (const button of links.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.clip === url.href));
+    video.play().catch(() => {});
+  }
+
+  function reactionUrl(link) {
+    const url = new URL(link, location.origin);
+    if (url.origin === 'https://yae-media-api.onrender.com' && hostedReaction.test(url.pathname)) {
+      return new URL(url.pathname, location.origin);
+    }
+    if (url.protocol !== 'https:' && url.origin !== location.origin) throw new Error('Enlace incompatible.');
+    return url;
+  }
+
+  function clipItem(link, index) {
+    const url = reactionUrl(link);
+    const item = document.createElement('li');
+    const inline = url.origin === location.origin && hostedReaction.test(url.pathname);
+    const control = document.createElement(inline ? 'button' : 'a');
+    control.textContent = 'Video ' + (index + 1);
+    if (inline) {
+      control.type = 'button';
+      control.dataset.clip = url.href;
+      control.setAttribute('aria-pressed', 'false');
+      control.addEventListener('click', () => playClip(url));
+    } else {
+      control.href = url.href;
+      control.target = '_blank';
+      control.rel = 'noopener noreferrer';
+    }
+    item.append(control);
+    return item;
+  }
+
   async function showCategory() {
-    const current = ++generation;
-    const path = '/reacciones/' + encodeURIComponent(select.value);
-    endpoint.href = path;
-    endpoint.querySelector('code').textContent = path;
+    categoryRequest?.abort();
+    randomRequest?.abort();
+    randomRequest = undefined;
+    random.disabled = true;
+    retry.hidden = true;
+    clips = [];
     links.replaceChildren();
-    status.textContent = 'Cargando reacciones…';
+    stopVideo();
+    if (!select.value) {
+      endpoint.hidden = true;
+      title.textContent = 'Catálogo de clips';
+      status.textContent = 'No hay categorías que coincidan.';
+      return;
+    }
+    const path = '/reacciones/' + encodeURIComponent(select.value);
+    const controller = new AbortController();
+    categoryRequest = controller;
+    endpoint.href = path;
+    endpoint.hidden = false;
+    endpoint.querySelector('code').textContent = path;
+    title.textContent = select.selectedOptions[0].textContent;
+    status.textContent = 'Cargando clips…';
     try {
-      const { videos } = await getCatalog(path);
-      if (current !== generation) return;
-      const items = videos.map((value, index) => {
-        const url = new URL(value);
-        if (url.protocol !== 'https:') throw new Error('Enlace incompatible.');
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.className = 'control secondary';
-        link.href = url.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Ver video ' + (index + 1);
-        item.append(link);
-        return item;
-      });
-      links.append(...items);
-      status.textContent = items.length === 1 ? '1 video' : items.length + ' videos';
+      const { videos } = await getCatalog(path, controller);
+      if (controller.signal.aborted) return;
+      links.append(...videos.map(clipItem));
+      clips = videos;
+      random.disabled = clips.length === 0;
+      status.textContent = clips.length === 1 ? '1 video' : clips.length + ' videos';
     } catch {
-      if (current === generation) status.textContent = 'No se pudieron cargar los videos. Volvé a cargar la página.';
+      if (controller.signal.aborted) return;
+      status.textContent = 'No se pudieron cargar los clips.';
+      retryRequest = showCategory;
+      retry.hidden = false;
+    } finally {
+      if (categoryRequest === controller) categoryRequest = undefined;
     }
   }
 
-  try {
-    const { categorias } = await getCatalog('/reacciones');
-    for (const category of categorias) {
-      if (category.total > 0) select.add(new Option(category.nombre, category.id));
-    }
-    if (!select.options.length) return;
-  } catch {
-    return;
+  function normalize(value) {
+    return value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   }
-  byId('reacciones').hidden = false;
-  byId('reactions-nav').hidden = false;
+
+  function filterCategories() {
+    if (!catalog.length) return;
+    const term = normalize(filter.value);
+    const value = select.value;
+    const list = catalog.filter(category => normalize(category.nombre + ' ' + category.id).includes(term));
+    select.replaceChildren(...list.map(category => new Option(category.nombre, category.id)));
+    if (list.some(category => category.id === value)) select.value = value;
+    select.disabled = !list.length;
+    if (value !== select.value || !clips.length) void showCategory();
+  }
+
+  async function loadCatalog() {
+    status.textContent = 'Cargando el catálogo…';
+    retry.hidden = true;
+    try {
+      const { categorias } = await getCatalog('/reacciones');
+      catalog = categorias.filter(category => category.total > 0);
+      if (!catalog.length) {
+        status.textContent = 'El catálogo está vacío.';
+        return;
+      }
+      filterCategories();
+    } catch {
+      status.textContent = 'No se pudo consultar el catálogo.';
+      retryRequest = loadCatalog;
+      retry.hidden = false;
+    }
+  }
+
+  random.addEventListener('click', async () => {
+    if (!clips.length || randomRequest) return;
+    const controller = new AbortController();
+    randomRequest = controller;
+    random.disabled = true;
+    const initialStatus = clips.length === 1 ? '1 video' : clips.length + ' videos';
+    status.textContent = 'Eligiendo un clip…';
+    try {
+      const { video: selectedClip } = await getCatalog('/reacciones/' + encodeURIComponent(select.value) + '/aleatoria', controller);
+      if (controller.signal.aborted) return;
+      const url = reactionUrl(selectedClip);
+      const inline = [...links.querySelectorAll('button')].find(button => button.dataset.clip === url.href);
+      const external = [...links.querySelectorAll('a')].find(link => link.href === url.href);
+      if (inline) playClip(url);
+      if (external) external.focus();
+      if (!inline && !external) throw new Error('Clip desconocido');
+      status.textContent = initialStatus + ' · ' + (inline ?? external).textContent + ' elegido';
+    } catch {
+      if (!controller.signal.aborted) status.textContent = 'No se pudo elegir un video al azar.';
+    } finally {
+      if (randomRequest === controller) {
+        randomRequest = undefined;
+        random.disabled = false;
+      }
+    }
+  });
+
+  video.addEventListener('error', () => {
+    if (video.hasAttribute('src')) status.textContent = 'El reproductor no pudo cargar el clip. Probá Abrir MP4.';
+  });
+  filter.addEventListener('input', filterCategories);
   select.addEventListener('change', showCategory);
-  await showCategory();
+  retry.addEventListener('click', () => void retryRequest?.());
+  void loadCatalog();
+}
+
+function setupNavigation() {
+  const links = [...document.querySelectorAll('.navigation a')];
+
+  function select(id) {
+    const active = links.find(link => link.hash === '#' + id);
+    if (!active) return;
+    byId('current-section').textContent = active.textContent;
+    for (const link of links) {
+      if (link === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.find(entry => entry.isIntersecting);
+      if (visible) select(visible.target.id);
+    }, { rootMargin: '-85px 0px -55% 0px' });
+    for (const link of links) observer.observe(byId(link.hash.slice(1)));
+  }
+  window.addEventListener('hashchange', () => select(location.hash.slice(1)));
+  select(location.hash.slice(1) || 'inicio');
+}
+
+for (const image of document.querySelectorAll('.hero-visual img, .brand-mark img')) {
+  function hideBrokenImage() { image.hidden = true; }
+  image.addEventListener('error', hideBrokenImage);
+  if (image.complete && !image.naturalWidth) hideBrokenImage();
 }
 
 refreshButton.addEventListener('click', refreshHealth);
@@ -445,6 +730,7 @@ window.addEventListener('pagehide', () => {
   healthRequest = undefined;
 });
 window.addEventListener('pageshow', event => { if (event.persisted) void refreshHealth(); });
-selectRoute('mp3');
+renderRoutes();
+setupNavigation();
 void refreshHealth();
-void loadReactionCatalog();
+setupReactionCatalog();

@@ -1,17 +1,21 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
+import { randomInt } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
+import { createYoutubeSession, youtubeSessionSource } from './youtube-session.js';
 
 import { loadCatalog } from './catalog.js';
 import { getBrat } from './brat.js';
 import { reactionCatalog } from './reactions.js';
+import { createStatus } from './status.js';
 
 const routes = new Map([
   ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
 ]);
+const sessionRoutes = new Map([['/sesion/play', 'mp3'], ['/sesion/mp3', 'mp3'], ['/sesion/mp4', 'mp4']]);
 const types = { mp3: 'audio/mpeg', mp4: 'video/mp4' };
 const stickerRoutes = new Map([
   ['/brat', { format: 'static', type: 'image/webp', filename: 'brat.webp' }],
@@ -27,7 +31,7 @@ const dashboardFiles = new Map([
   ['/yae-cover.webp', ['yae-cover.webp', 'image/webp']],
   ['/yae-detail.webp', ['yae-detail.webp', 'image/webp']]
 ]);
-const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://raw.githubusercontent.com/IrokzDal/data/main/1789776770221.jpeg https://raw.githubusercontent.com/IrokzDal/data/main/1789777142507.jpeg; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 async function serveDashboard(req, res, [filename, type]) {
   const data = await readFile(new URL('./public/' + filename, import.meta.url));
@@ -82,14 +86,17 @@ function preparationTiming(start, lease) {
   return elapsed.join(', ');
 }
 
-export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog) {
+export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog, youtubeSession = null) {
+  const status = createStatus(reactions);
   const server = createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     let lease;
     let prepareStarted;
     try {
+      const url = new URL(req.url, 'http://localhost');
+      const sessionFormat = sessionRoutes.get(url.pathname);
+      if (!sessionFormat) res.setHeader('Access-Control-Allow-Origin', '*');
       if (req.method === 'OPTIONS') {
         res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range' });
         return res.end();
@@ -98,14 +105,14 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         res.setHeader('Allow', 'GET, HEAD, OPTIONS');
         throw new MediaError(405, 'method', 'Usá GET o HEAD.');
       }
-      const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/health') return json(res, 200, { ok: true });
+      if (url.pathname === '/status') return json(res, 200, status());
       if (url.pathname === '/') {
         res.setHeader('Vary', 'Accept');
         if (url.searchParams.get('format') !== 'json' && /(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
           return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
         }
-        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria', status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
@@ -125,12 +132,17 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
           'Cache-Control': 'public, max-age=31536000, immutable'
         });
       }
-      const reaction = /^\/reacciones(?:\/([a-z0-9-]+))?\/?$/.exec(url.pathname);
+      const reaction = /^\/reacciones(?:\/(?<id>[a-z0-9-]+)(?:\/(?<selection>aleatoria))?)?\/?$/.exec(url.pathname);
       if (reaction) {
-        const id = reaction[1];
+        const { id, selection } = reaction.groups;
         if (!id) return json(res, 200, { categorias: reactions.categorias });
         const category = reactions.byId.get(id);
         if (!category) throw new MediaError(404, 'category_not_found', 'No existe esa categoría de reacciones.');
+        if (selection) {
+          const { categoria, nombre, videos } = category;
+          if (videos.length === 0) throw new MediaError(404, 'empty_category', 'Esta categoría todavía no tiene videos.');
+          return json(res, 200, { categoria, nombre, video: videos[randomInt(videos.length)] });
+        }
         return json(res, 200, category);
       }
       const sticker = stickerRoutes.get(url.pathname);
@@ -147,13 +159,28 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         });
         return res.end(req.method === 'HEAD' ? undefined : data);
       }
-      const format = routes.get(url.pathname);
+      const format = sessionFormat ?? routes.get(url.pathname);
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
-      const input = url.searchParams.get('url');
-      const id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));
+      let id;
+      let media = store;
+      if (sessionFormat) {
+        if (!youtubeSession) {
+          throw new MediaError(503, 'youtube_session_disabled', 'El modo de sesión de YouTube no está configurado.');
+        }
+        if (!youtubeSession.authorize(req.headers.authorization)) {
+          res.setHeader('WWW-Authenticate', 'Bearer');
+          throw new MediaError(401, 'youtube_session_unauthorized', 'Se requiere una clave privada para solicitar descargas de sesión.');
+        }
+        const isSearch = url.pathname === '/sesion/play';
+        id = youtubeSessionSource(url.searchParams.get(isSearch ? 'q' : 'url'), isSearch);
+        media = youtubeSession.store;
+      } else {
+        const input = url.searchParams.get('url');
+        id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));
+      }
       if (!id) throw new MediaError(400, 'invalid_url', 'Pasá un enlace o ID de YouTube, o un archivo público de un origen compatible.');
       prepareStarted = performance.now();
-      lease = store.acquire(id, format);
+      lease = media.acquire(id, format);
       res.once('close', lease.release);
       const file = await lease.ready;
       if (res.destroyed) return;
@@ -163,7 +190,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
       return await serveMediaFile(req, res, file, {
         'Content-Type': types[format],
         'Content-Disposition': 'attachment; filename="' + fileLabel(id) + '.' + format + '"',
-        'Cache-Control': 'public, max-age=600'
+        'Cache-Control': sessionFormat ? 'private, no-store' : 'public, max-age=600'
       });
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
@@ -172,7 +199,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
       }
       if (error.status === 429 && Number.isSafeInteger(error.retryAfter)) {
         res.setHeader('Retry-After', String(error.retryAfter));
-      } else if (error.status === 503 || (error.status === 429 && error.code === 'BUSY')) {
+      } else if ((error.status === 503 && error.code !== 'youtube_session_disabled') || (error.status === 429 && error.code === 'BUSY')) {
         res.setHeader('Retry-After', '3');
       }
       if (!(error instanceof MediaError)) console.error('request', error.code ?? error.name);
@@ -181,7 +208,10 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
       lease?.release();
     }
   });
-  server.once('close', () => store.close());
+  server.once('close', () => {
+    store.close();
+    youtubeSession?.store.close();
+  });
   return server;
 }
 
@@ -189,7 +219,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.PORT || 10000);
   const workers = Number(process.env.MEDIA_WORKERS || 2);
   if (!Number.isInteger(workers) || workers < 1) throw new Error('MEDIA_WORKERS debe ser un entero positivo.');
-  const server = makeServer(mediaStore({ workers }));
+  const session = createYoutubeSession({
+    cookiesFile: process.env.YOUTUBE_COOKIES_FILE, token: process.env.YOUTUBE_SESSION_TOKEN
+  });
+  const server = makeServer(mediaStore({ workers }), undefined, undefined, session);
   server.listen(port, '0.0.0.0', () => console.log('Yae Media API escuchando en ' + port));
   process.once('SIGTERM', () => { server.close(); server.closeAllConnections(); });
 }

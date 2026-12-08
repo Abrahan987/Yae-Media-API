@@ -2,6 +2,8 @@
 !package.json
 !server.js
 !media.js
+!youtube-session.js
+!status.js
 !savetube.js
 !prexzy.js
 !jere.js

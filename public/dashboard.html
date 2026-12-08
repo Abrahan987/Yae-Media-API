@@ -1,146 +1,189 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="night">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#100d18">
-  <title>Estudio de Yae · Yae Media API</title>
-  <link rel="stylesheet" href="/dashboard.css?v=reactions">
-  <script src="/dashboard.js?v=reactions" defer></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14101d">
+  <meta name="description" content="Estudio de Yae Miku para probar descargas, crear stickers y explorar reacciones.">
+  <title>Yae Miku · Estudio multimedia</title>
+  <link rel="stylesheet" href="/dashboard.css?v=2">
+  <script src="/dashboard.js?v=2" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Ir al contenido</a>
-  <div class="app">
+  <a class="skip-link" href="#main">Ir al contenido</a>
+  <div class="studio">
     <aside class="sidebar">
-      <a class="brand" href="/dashboard" aria-label="Panel de Yae Media API">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none"><path d="M7 11 5 4l9 6 2-.5 2 .5 9-6-2 7 2 6-11 10L5 17l2-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m10 16 3 2m9-2-3 2m-5 4 2 1 2-1" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
-        </span>
-        <span class="brand-name">Yae <span>Media API</span></span>
+      <a class="brand" href="#inicio" aria-label="Yae Miku, inicio">
+        <span class="brand-mark" aria-hidden="true">✦<img src="https://raw.githubusercontent.com/IrokzDal/data/main/1789776770221.jpeg" alt="" width="42" height="42"></span>
+        <span><strong>Yae Miku</strong><small>Media API</small></span>
       </a>
-      <nav class="nav" aria-label="Navegación principal">
-        <a href="/dashboard" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 9.5h17M10 9.5v11"/></svg>
-          <span>Panel</span>
-        </a>
-        <a href="#reacciones" id="reactions-nav" hidden>
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
-          <span>Reacciones</span>
-        </a>
-        <a href="/?format=json">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></svg>
-          <span>Referencia JSON</span><span class="nav-arrow" aria-hidden="true">↗</span>
-        </a>
+
+      <nav class="navigation" aria-label="Secciones del estudio">
+        <a href="#inicio" aria-current="location">Inicio</a>
+        <a href="#estado">Estado</a>
+        <a href="#laboratorio">Laboratorio</a>
+        <a href="#reacciones">Reacciones</a>
+        <a href="#documentacion">Documentación</a>
       </nav>
-      <section class="appearance" aria-labelledby="appearance-title">
-        <div class="appearance-head"><h2 id="appearance-title">Apariencia</h2><span id="theme-name">Noche</span></div>
-        <div class="theme-options" role="group" aria-label="Paleta de colores">
-          <button type="button" data-theme-choice="night" aria-label="Noche" aria-pressed="true" title="Noche"><span></span></button>
-          <button type="button" data-theme-choice="sakura" aria-label="Sakura" aria-pressed="false" title="Sakura"><span></span></button>
-          <button type="button" data-theme-choice="jade" aria-label="Jade" aria-pressed="false" title="Jade"><span></span></button>
-        </div>
-      </section>
-      <figure class="side-art">
-        <img src="/yae-detail.webp" alt="Retrato ilustrado de Yae" width="560" height="840" loading="lazy" decoding="async">
-      </figure>
+
+      <div class="sidebar-foot">
+        <a href="https://github.com/Abrahan987/Yae-Media-API" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <span>Yae Media API</span>
+      </div>
     </aside>
 
-    <main id="main" class="main">
+    <div class="workspace">
       <header class="topbar">
-        <span class="top-title">Panel de la API</span>
-        <div class="health">
-          <span class="health-badge" id="health-badge" data-state="pending" role="status"><span class="health-dot" aria-hidden="true"></span><span id="health-label">Comprobando API</span></span>
-          <span class="health-time" id="health-time"></span>
-          <button class="icon-button" id="refresh-health" type="button" title="Actualizar estado" aria-label="Actualizar estado">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5m-11 5v-5h5m-3.8-4A7.4 7.4 0 0 1 18 7l2 5M4 12l2 5a7.4 7.4 0 0 0 12.8-1"/></svg>
-          </button>
+        <span class="breadcrumb">Estudio <span aria-hidden="true">/</span> <strong id="current-section">Inicio</strong></span>
+        <div class="top-actions">
+          <a id="health-badge" class="health-pill" data-state="pending" href="#estado"><span class="status-light" aria-hidden="true"></span><span id="health-label">Comprobando…</span></a>
+          <details class="theme-menu">
+            <summary><span class="theme-dot" aria-hidden="true"></span><span id="theme-name">Noche</span><span class="chevron" aria-hidden="true">⌄</span></summary>
+            <div class="theme-options" aria-label="Paleta">
+              <button type="button" data-theme-choice="night" aria-pressed="true">Noche</button>
+              <button type="button" data-theme-choice="sakura" aria-pressed="false">Sakura</button>
+              <button type="button" data-theme-choice="jade" aria-pressed="false">Jade</button>
+            </div>
+          </details>
         </div>
       </header>
 
-      <section class="hero" aria-labelledby="title">
-        <img class="hero-image" src="/yae-cover.webp" alt="" width="1440" height="810" fetchpriority="high" decoding="async">
-        <div class="hero-copy">
-          <h1 id="title">Estudio de <em>Yae</em></h1>
-          <p>Descarga audio y video de YouTube o crea stickers para tu bot.</p>
-          <a class="control hero-action" href="#playground">Probar la API <span aria-hidden="true">↓</span></a>
-        </div>
-      </section>
-
-      <div class="workspace" id="playground">
-        <section class="panel route-panel" aria-labelledby="route-title">
-          <div class="panel-header"><h2 id="route-title">Endpoints</h2></div>
-          <div id="routes" class="routes" role="group" aria-label="Selecciona un endpoint">
-            <button type="button" data-route="mp3" aria-pressed="true">
-              <span class="route-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18V6l12-3v12M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0Zm12-3a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z"/></svg></span>
-              <span class="route-meta"><strong>Audio</strong><code>/mp3</code></span><span class="arrow" aria-hidden="true">›</span>
-            </button>
-            <button type="button" data-route="mp4" aria-pressed="false">
-              <span class="route-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg></span>
-              <span class="route-meta"><strong>Video</strong><code>/mp4</code></span><span class="arrow" aria-hidden="true">›</span>
-            </button>
-            <button type="button" data-route="play" aria-pressed="false">
-              <span class="route-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/></svg></span>
-              <span class="route-meta"><strong>Buscar audio</strong><code>/play</code></span><span class="arrow" aria-hidden="true">›</span>
-            </button>
-            <button type="button" data-route="brat" aria-pressed="false">
-              <span class="route-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 20.5h7l6.5-6.5V7A3.5 3.5 0 0 0 17 3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5ZM14 20.5v-3a3.5 3.5 0 0 1 3.5-3.5h3M8 9h.1m7.9 0h.1m-7.4 4.5c1.2 1.4 3.4 1.7 5 .6"/></svg></span>
-              <span class="route-meta"><strong>Sticker</strong><code>/brat</code></span><span class="arrow" aria-hidden="true">›</span>
-            </button>
-            <button type="button" data-route="bratv" aria-pressed="false">
-              <span class="route-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 14 10l7.5 2-7.5 2-2 7.5-2-7.5-7.5-2 7.5-2L12 2.5Z"/></svg></span>
-              <span class="route-meta"><strong>Sticker animado</strong><code>/bratv</code></span><span class="arrow" aria-hidden="true">›</span>
-            </button>
+      <main id="main">
+        <section id="inicio" class="hero" aria-labelledby="hero-title">
+          <div class="hero-content">
+            <p class="hero-label"><span aria-hidden="true">✦</span> Yae Miku Media API</p>
+            <h1 id="hero-title">Estudio<br class="hero-break"> <em>multimedia</em></h1>
+            <p>Descargas, stickers y reacciones para tu bot de WhatsApp. Probá cada ruta y revisá su respuesta antes de integrarla.</p>
+            <div class="hero-actions">
+              <a class="button primary" href="#laboratorio">Abrir laboratorio <span aria-hidden="true">↗</span></a>
+              <a class="button subtle" href="#reacciones">Explorar reacciones</a>
+            </div>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <span class="hero-orbit"></span>
+            <span class="hero-sparkle">✦</span>
+            <img src="https://raw.githubusercontent.com/IrokzDal/data/main/1789777142507.jpeg" alt="" width="941" height="1083" fetchpriority="high">
           </div>
         </section>
 
-        <section class="panel console" aria-labelledby="console-title">
-          <div class="panel-header">
-            <h2 id="console-title">Probar endpoint</h2>
-            <span class="endpoint"><span>GET</span><code id="current-endpoint">/mp3</code></span>
+        <section id="estado" class="section" aria-labelledby="status-title">
+          <header class="section-heading">
+            <div><h2 id="status-title">Estado del servicio</h2><p id="health-checked" aria-live="polite">Consultando la API…</p></div>
+            <button id="refresh-health" class="button subtle compact" type="button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar</button>
+          </header>
+          <div class="stats-grid">
+            <article class="stat-card"><span>API</span><strong id="status-api">Comprobando</strong><small id="status-uptime">Tiempo activo pendiente</small></article>
+            <article class="stat-card"><span>Latencia</span><strong id="health-time">—</strong><small>De tu navegador a Yae</small></article>
+            <article class="stat-card"><span>Categorías</span><strong id="status-categories">—</strong><small>Catálogo de reacciones</small></article>
+            <article class="stat-card"><span>Videos</span><strong id="status-clips">—</strong><small>Clips disponibles</small></article>
           </div>
-          <form id="request-form" autocomplete="off">
-            <div class="field">
-              <label for="parameter" id="parameter-label">Enlace o ID del video</label>
-              <input id="parameter" type="text" required maxlength="500" placeholder="https://youtu.be/…" aria-describedby="parameter-help" spellcheck="false">
-              <div class="field-note"><small id="parameter-help">SaveTube prepara el audio de YouTube en MP3.</small><button type="button" id="example" class="text-button">Usar ejemplo</button></div>
-            </div>
-            <div class="actions">
-              <button type="submit" class="control primary" id="send-request"><span>Enviar solicitud</span><span aria-hidden="true">↗</span></button>
-              <button type="button" class="control secondary" id="cancel-request" hidden>Cancelar</button>
-              <button type="button" class="control secondary" id="reset-request">Limpiar</button>
-            </div>
-          </form>
-
-          <section class="result" id="result" data-state="empty" aria-labelledby="result-title">
-            <div class="result-head">
-              <h3 id="result-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h10m-10 5h7"/><circle cx="19" cy="16.5" r="2.5"/></svg>Respuesta</h3>
-              <span id="response-meta" class="response-meta"></span>
-            </div>
-            <div id="response-progress" class="response-progress" hidden>
-              <div class="progress-caption"><span id="progress-stage">Preparando</span><span id="progress-time" role="timer">0 s</span></div>
-              <div class="busy-track" id="progress-indeterminate" aria-hidden="true"><span></span></div>
-              <progress id="progress-determinate" aria-label="Descarga del archivo" max="1" value="0" hidden></progress>
-              <p id="progress-bytes" class="progress-bytes" hidden></p>
-            </div>
-            <p class="result-message" id="response-message" role="status">Envía una solicitud para ver el resultado.</p>
-            <div id="response-preview" class="response-preview"></div>
-            <a id="response-download" class="control secondary" hidden>Descargar archivo <span aria-hidden="true">↓</span></a>
-          </section>
+          <details class="service-detail">
+            <summary>Estado por servicio <span aria-hidden="true">⌄</span></summary>
+            <div id="service-list" class="service-list"><p>Esperando la comprobación de estado.</p></div>
+          </details>
         </section>
-      </div>
-      <section class="panel reaction-panel" id="reacciones" aria-labelledby="reactions-title" hidden>
-        <div class="panel-header">
-          <h2 id="reactions-title">Reacciones</h2>
-          <a class="endpoint reaction-endpoint" id="reaction-endpoint" href="/reacciones"><span>GET</span><code>/reacciones</code></a>
-        </div>
-        <div class="field reaction-field">
-          <label for="reaction-category">Categoría</label>
-          <select id="reaction-category"></select>
-        </div>
-        <p class="result-message reaction-status" id="reaction-status" role="status"></p>
-        <ul class="reaction-links" id="reaction-links" aria-label="Videos de la categoría"></ul>
-      </section>
-    </main>
+
+        <section id="laboratorio" class="section" aria-labelledby="lab-title">
+          <header class="section-heading">
+            <div><h2 id="lab-title">Laboratorio API</h2><p>Elegí una ruta y ejecutá una solicitud desde el navegador.</p></div>
+            <a class="button subtle compact" href="/?format=json" target="_blank" rel="noopener">Índice JSON <span aria-hidden="true">↗</span></a>
+          </header>
+
+          <div class="lab-shell">
+            <div class="endpoint-panel">
+              <div class="endpoint-panel-heading"><h3>Endpoints</h3><span id="endpoint-count"></span></div>
+              <div id="route-filters" class="route-filters" role="group" aria-label="Filtrar endpoints">
+                <button type="button" data-filter="all" aria-pressed="true">Todos</button>
+                <button type="button" data-filter="media" aria-pressed="false">Multimedia</button>
+                <button type="button" data-filter="stickers" aria-pressed="false">Stickers</button>
+                <button type="button" data-filter="reactions" aria-pressed="false">Reacciones</button>
+                <button type="button" data-filter="service" aria-pressed="false">Estado</button>
+              </div>
+              <div id="routes" class="route-list" role="group" aria-label="Seleccionar endpoint"></div>
+            </div>
+
+            <div class="request-panel">
+              <div class="route-header">
+                <div class="route-heading">
+                  <span class="method">GET</span>
+                  <code id="current-endpoint">/play</code>
+                </div>
+                <button type="button" class="button subtle compact" id="copy-request">Copiar URL</button>
+              </div>
+
+              <form id="request-form">
+                <div id="parameter-field" class="parameter-field">
+                  <label for="parameter" id="parameter-label">Canción, enlace o ID</label>
+                  <input type="text" id="parameter" autocomplete="off" spellcheck="false" aria-describedby="parameter-help">
+                </div>
+                <p id="parameter-help" class="parameter-help"></p>
+                <div class="request-actions">
+                  <button type="submit" class="button primary compact" id="send-request">Enviar solicitud <span aria-hidden="true">↗</span></button>
+                  <button type="button" class="button subtle compact" id="example">Usar ejemplo</button>
+                  <button type="button" class="button subtle compact" id="reset-request">Limpiar</button>
+                  <button type="button" class="button subtle compact" id="cancel-request" hidden>Cancelar</button>
+                  <span id="copy-feedback" class="copy-feedback" role="status"></span>
+                </div>
+              </form>
+
+              <div id="result" class="response" data-state="empty">
+                <div class="response-heading">
+                  <h3>Respuesta</h3>
+                  <span id="response-badge" class="response-badge">En espera</span>
+                </div>
+                <p id="response-message" role="status">Enviá una solicitud para ver el resultado.</p>
+                <div id="response-progress" class="response-progress" hidden>
+                  <div class="progress-line"><span id="progress-stage">Esperando al servidor</span><span id="progress-time">0 s</span></div>
+                  <div id="progress-indeterminate" class="progress-indeterminate" aria-hidden="true"></div>
+                  <progress id="progress-determinate" aria-label="Progreso de descarga" max="1" value="0" hidden></progress>
+                  <small id="progress-bytes" hidden></small>
+                </div>
+                <p id="response-meta" class="response-meta"></p>
+                <div id="response-preview" class="response-preview"></div>
+                <a id="response-download" class="button subtle compact download" download hidden>Descargar archivo <span aria-hidden="true">↓</span></a>
+              </div>
+            </div>
+          </div>
+          <noscript><p class="notice">Activá JavaScript para usar el laboratorio. Las rutas siguen disponibles desde el <a href="/?format=json">índice JSON</a>.</p></noscript>
+        </section>
+
+        <section id="reacciones" class="section" aria-labelledby="reactions-title">
+          <header class="section-heading">
+            <div><h2 id="reactions-title">Reacciones</h2><p>Elegí una categoría y reproducí los clips del catálogo.</p></div>
+            <a class="button subtle compact" href="/reacciones" target="_blank" rel="noopener">Catálogo JSON <span aria-hidden="true">↗</span></a>
+          </header>
+          <div class="reaction-shell">
+            <div class="reaction-controls">
+              <label for="reaction-filter">Buscar categoría</label>
+              <input type="search" id="reaction-filter" placeholder="Ej. alegría" autocomplete="off">
+              <label for="reaction-category">Categoría</label>
+              <select id="reaction-category" disabled></select>
+              <button type="button" id="reaction-random" class="button subtle" disabled>Elegir al azar <span aria-hidden="true">⤨</span></button>
+              <a id="reaction-endpoint" class="text-link" target="_blank" rel="noopener" hidden>GET <code></code> <span aria-hidden="true">↗</span></a>
+              <button type="button" id="reaction-retry" class="button subtle compact" hidden>Volver a intentar</button>
+            </div>
+            <div class="reaction-content">
+              <div class="reaction-heading"><h3 id="reaction-name">Catálogo de clips</h3><span id="reaction-status" role="status">Cargando…</span></div>
+              <div id="reaction-stage" class="reaction-stage" hidden>
+                <video id="reaction-video" controls playsinline preload="metadata"></video>
+                <a id="reaction-file" class="text-link" target="_blank" rel="noopener noreferrer">Abrir MP4 <span aria-hidden="true">↗</span></a>
+              </div>
+              <ul id="reaction-links" class="reaction-links" aria-label="Videos de la categoría"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="documentacion" class="section" aria-labelledby="docs-title">
+          <header class="section-heading"><div><h2 id="docs-title">Documentación</h2><p>Formatos, ejemplos y respuestas para integrar Yae.</p></div></header>
+          <div class="documentation">
+            <a href="https://github.com/Abrahan987/Yae-Media-API#endpoints" target="_blank" rel="noopener noreferrer"><span><strong>Referencia de endpoints</strong><small>Parámetros y formatos de respuesta</small></span><span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/Abrahan987/Yae-Media-API#ejemplo-con-baileys" target="_blank" rel="noopener noreferrer"><span><strong>Integración con Baileys</strong><small>Ejemplo para un bot de WhatsApp</small></span><span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/Abrahan987/Yae-Media-API#rendimiento-y-respuestas-de-error" target="_blank" rel="noopener noreferrer"><span><strong>Errores y límites</strong><small>Cuotas, códigos HTTP y reintentos</small></span><span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
+        <footer class="footer"><span>Yae Miku Media API</span><a href="#inicio">Volver al inicio <span aria-hidden="true">↑</span></a></footer>
+      </main>
+    </div>
   </div>
 </body>
 </html>

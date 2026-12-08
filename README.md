@@ -15,9 +15,11 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 | GET | `/bratv?text=TEXTO` | Sticker WebP animado de 512 × 512 |
 | GET | `/reacciones` | Categorías de reacciones con la cantidad de videos de cada una |
 | GET | `/reacciones/enojo` | Lista de enlaces directos para la categoría `enojo` |
+| GET | `/reacciones/enojo/aleatoria` | Enlace directo a un clip al azar de la categoría |
 | GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
-| GET | `/dashboard` | Estado de la API, ejemplos y pruebas desde el navegador |
+| GET | `/status` | Tiempo activo, estado por servicio y totales del catálogo |
+| GET | `/dashboard` | Estado, laboratorio de endpoints y reproductor de reacciones |
 | GET | `/` | Dashboard para el navegador e índice JSON para clientes de la API |
 
 También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan IDs y enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`) y W3C Media. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
@@ -33,13 +35,15 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
   --data-urlencode 'text=hola Yae' -o bratv.webp
 ```
 
-El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador, previsualizar el resultado y descargarlo. Se abre en `/dashboard` o desde la raíz del servicio. Podés elegir la paleta y cancelar las solicitudes en curso. El panel muestra el tiempo de espera y el progreso de transferencia cuando conoce el tamaño del archivo.
+El laboratorio de `/dashboard` prueba rutas de descargas, stickers, reacciones y estado. Muestra el código HTTP, la latencia, los datos de origen y caché cuando la API los entrega, y el progreso de los archivos con tamaño conocido. Podés cancelar una solicitud, inspeccionar el JSON, previsualizar el archivo y copiar la URL. El panel usa el banner y el icono de la [configuración de Yae Miku](https://github.com/Abrahan987/Yae-Miku-Bot/blob/90b79fbc1f396d1bc0d47e566556eebd70d195f8/config.ts).
+
+`/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
 
 ## Reacciones
 
 El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. Los clips alojados por Yae se incluyen en el despliegue desde `reaction-clips/`. El dashboard muestra las categorías que tienen videos.
 
-`/reacciones` lista las categorías y `/reacciones/alegria` devuelve sus enlaces en `videos`. El catálogo incluye los identificadores que ya usa el bot, así que `/reacciones/happy` consulta la misma categoría. El bot puede elegir un enlace de esa lista y enviar el archivo por WhatsApp. Yae responde con el catálogo guardado en el despliegue, así que cada consulta se resuelve localmente.
+`/reacciones` lista las categorías y `/reacciones/alegria` devuelve sus enlaces en `videos`. `/reacciones/alegria/aleatoria` devuelve `categoria`, `nombre` y un enlace en `video`. El alias `happy` también funciona en ambas rutas. El bot puede usar el enlace para enviar el archivo por WhatsApp. Cada consulta se resuelve con el catálogo guardado en el despliegue.
 
 Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
 
@@ -63,6 +67,22 @@ await sock.sendMessage(jid, { video, mimetype: 'video/mp4' })
 Los proveedores pueden limitar solicitudes o indicar que el contenido no está disponible. Yae deja descansar a cada proveedor según su `Retry-After`. Si recibís HTTP 429 en la API, respetá el tiempo de espera indicado.
 
 En Render Free, el primer acceso después de un periodo de inactividad puede demorar cerca de un minuto mientras arranca el servicio. A esa espera se suma la preparación del archivo. Si SaveTube tarda, probá con un enlace directo a un vídeo corto para verificar la descarga.
+
+### Sesión privada opcional con yt-dlp
+
+Las rutas `/sesion/mp3?url=ID_O_ENLACE`, `/sesion/mp4?url=ID_O_ENLACE` y `/sesion/play?q=TITULO_O_ENLACE` permiten hacer solicitudes de YouTube directamente con yt-dlp y una sesión administrada por quien opera la API. Cada solicitud requiere `Authorization: Bearer <token>`. El bot debe guardar ese token en su configuración privada. Los archivos privados se eliminan después de la transferencia.
+
+1. En **Environment → Secret Files** de Render, creá `youtube-cookies.txt` con una [exportación Netscape de tu sesión de YouTube](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
+2. En **Environment Variables**, asigná `YOUTUBE_COOKIES_FILE` a `/etc/secrets/youtube-cookies.txt` y guardá un token base64url aleatorio de al menos 32 caracteres en `YOUTUBE_SESSION_TOKEN`.
+3. Desplegá y probá desde el servidor del bot con un video que puedas descargar. Las rutas privadas tienen un trabajador, un máximo de 20 minutos de contenido y un plazo de preparación de 75 segundos. Los límites son 20 MiB para MP3 y 40 MiB para MP4.
+
+```sh
+curl -fG 'https://yae-media-api.onrender.com/sesion/mp3' \
+  -H "Authorization: Bearer $YOUTUBE_SESSION_TOKEN" \
+  --data-urlencode 'url=ID_DEL_VIDEO' -o audio.mp3
+```
+
+Si faltan las variables, la API devuelve `503 youtube_session_disabled`. Un archivo ausente o inválido devuelve `503 youtube_session_cookies`. Una solicitud sin un token válido devuelve `401 youtube_session_unauthorized`. YouTube puede pedir verificación o invalidar las cookies incluso con una sesión configurada. Guardá el archivo completo como [archivo secreto de Render](https://render.com/docs/docker-secrets).
 
 ## Play por nombre
 
