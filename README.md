@@ -28,7 +28,7 @@ API pública para bots. Pasale el enlace a un video de YouTube, Instagram, Faceb
 | GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/status` | Tiempo activo, estado por servicio y totales del catálogo |
-| GET | `/dashboard` | Estado, laboratorio de endpoints y reproductor de reacciones |
+| GET | `/dashboard` | Catálogo por categorías y probador de endpoints |
 | GET | `/` | Dashboard para el navegador e índice JSON para clientes de la API |
 
 También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan IDs y enlaces a videos individuales de YouTube, Shorts, YouTube Music y youtu.be. Usá `URL.searchParams.set('url', enlace)` para conservar la URL completa. Los mismos endpoints aceptan archivos HTTPS públicos de GitHub Raw, Wikimedia Upload, Google Cloud Storage (`storage.googleapis.com`), Cloudflare R2 (`pub-….r2.dev`) y W3C Media. El enlace debe apuntar al archivo, tener extensión de audio o video y responder directamente. Para crear un MP4 con sonido, la fuente debe tener una pista de video y una de audio.
@@ -69,7 +69,7 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
   --data-urlencode 'text=hola Yae' -o bratv.webp
 ```
 
-El laboratorio de `/dashboard` prueba rutas de descargas, stickers, reacciones y estado. Muestra el código HTTP, la latencia, los datos de origen y caché cuando la API los entrega, y el progreso de los archivos con tamaño conocido. Podés cancelar una solicitud, inspeccionar el JSON, previsualizar el archivo y copiar la URL. El panel usa el banner y el icono de la [configuración de Yae Miku](https://github.com/Abrahan987/Yae-Miku-Bot/blob/90b79fbc1f396d1bc0d47e566556eebd70d195f8/config.ts).
+El catálogo de `/dashboard` agrupa las rutas de YouTube, redes sociales, stickers, reacciones, herramientas y estado. Abrí cualquier ruta para probarla. El probador muestra el código HTTP, la latencia, los datos de origen y caché cuando la API los entrega, y el progreso de los archivos con tamaño conocido. Podés cancelar una solicitud, inspeccionar el JSON, previsualizar el archivo y copiar la URL.
 
 `/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas, redes sociales y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
 
@@ -100,11 +100,11 @@ npm devuelve los metadatos de la versión publicada como `latest` en el registro
 
 ## Reacciones
 
-El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. Los clips alojados por Yae se incluyen en el despliegue desde `reaction-clips/`. El dashboard muestra las categorías que tienen videos.
+El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. Los clips alojados por Yae se incluyen en el despliegue desde `reaction-clips/`.
 
 `/reacciones` lista las categorías y `/reacciones/alegria` devuelve sus enlaces en `videos`. `/reacciones/alegria/aleatoria` devuelve `categoria`, `nombre` y un enlace en `video`. El alias `happy` también funciona en ambas rutas. El bot puede usar el enlace para enviar el archivo por WhatsApp. Cada consulta se resuelve con el catálogo guardado en el despliegue.
 
-Para bots que ya usan la ruta compatible, `/sfw/interaction?inter=angry` devuelve directamente un archivo `video/mp4` del catálogo local. `/sfw/interaction?inter=list` devuelve `{ "interacciones": [...] }` para consultar los valores admitidos.
+`/sfw/interaction?inter=angry` devuelve directamente un MP4 elegido al azar de la categoría. Acepta nombres como `alegría` o `chocar los cinco`, además de los alias existentes. El panel usa esta misma ruta con un campo para escribir la acción. `/sfw/interaction?inter=list` devuelve `{ "interacciones": [...] }` para consultar los identificadores.
 
 Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
 

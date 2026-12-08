@@ -8,32 +8,36 @@ const transferIdleTimeout = 30_000;
 const mediaTimeout = 180_000;
 const stickerTimeout = 85_000;
 const jsonTimeout = 70_000;
-const hostedReaction = /^\/reacciones\/archivos\/[a-f0-9]{64}\.mp4$/;
+const categories = {
+  media: { title: 'YouTube', icon: '▷' },
+  social: { title: 'Redes sociales', icon: '⌁' },
+  stickers: { title: 'Stickers', icon: '✳︎' },
+  reactions: { title: 'Reacciones', icon: '↻' },
+  tools: { title: 'Herramientas', icon: '⊞' },
+  service: { title: 'Estado', icon: '≋' }
+};
 const endpoints = {
   play: { title: 'Buscar audio', group: 'media', path: '/play', param: 'q', label: 'Canción, enlace o ID', sample: 'Yae Prueba', help: 'Busca por título en el catálogo de Yae o en YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
   mp3: { title: 'Convertir a MP3', group: 'media', path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve el audio del enlace en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
   mp4: { title: 'Descargar MP4', group: 'media', path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve un MP4 con pista de sonido.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: mediaTimeout },
-  ig: { title: 'Video de Instagram', group: 'media', path: '/ig', param: 'url', label: 'Enlace al video de Instagram', placeholder: 'https://www.instagram.com/reel/…', help: 'Descarga en MP4 un video público de Instagram.', limit: 500, file: 'instagram.mp4', mime: 'video/mp4', timeout: mediaTimeout },
-  fb: { title: 'Video de Facebook', group: 'media', path: '/fb', param: 'url', label: 'Enlace al video de Facebook', placeholder: 'https://www.facebook.com/reel/…', help: 'Descarga en MP4 un video público de Facebook.', limit: 500, file: 'facebook.mp4', mime: 'video/mp4', timeout: mediaTimeout },
-  tt: { title: 'Video de TikTok', group: 'media', path: '/tt', param: 'url', label: 'Enlace al video de TikTok', placeholder: 'https://www.tiktok.com/@usuario/video/…', help: 'Busca una versión pública en MP4 sin marca de agua identificada.', limit: 500, file: 'tiktok.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  ig: { title: 'Video de Instagram', group: 'social', path: '/ig', param: 'url', label: 'Enlace al video de Instagram', placeholder: 'https://www.instagram.com/reel/…', help: 'Descarga en MP4 un video público de Instagram.', limit: 500, file: 'instagram.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  fb: { title: 'Video de Facebook', group: 'social', path: '/fb', param: 'url', label: 'Enlace al video de Facebook', placeholder: 'https://www.facebook.com/reel/…', help: 'Descarga en MP4 un video público de Facebook.', limit: 500, file: 'facebook.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  tt: { title: 'Video de TikTok', group: 'social', path: '/tt', param: 'url', label: 'Enlace al video de TikTok', placeholder: 'https://www.tiktok.com/@usuario/video/…', help: 'Busca una versión pública en MP4 sin marca de agua identificada.', limit: 500, file: 'tiktok.mp4', mime: 'video/mp4', timeout: mediaTimeout },
   brat: { title: 'Sticker Brat', group: 'stickers', path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'WebP estático de 512 × 512. Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratv: { title: 'Sticker BratV', group: 'stickers', path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'WebP animado en el que aparecen las palabras una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratvideo: { title: 'Brat animado en video', group: 'stickers', path: '/canvas/bratvideo', param: 'text', label: 'Texto de la animación', sample: 'hola soy Yae', help: 'Devuelve la animación Brat en formato MP4.', limit: 160, file: 'bratv.mp4', mime: 'video/mp4', timeout: stickerTimeout },
   emojimix: { title: 'Mezclar emojis', group: 'stickers', path: '/tools/emojimix', param: 'emoji1', secondaryParam: 'emoji2', label: 'Primer emoji', sample: '😺', secondarySample: '✨', help: 'Poné un emoji en cada campo para obtener una imagen PNG.', limit: 32, file: 'emojimix.png', mime: 'image/png', timeout: jsonTimeout },
-  reactions: { title: 'Catálogo de reacciones', group: 'reactions', path: '/reacciones', help: 'Lista las categorías y su cantidad de videos.', timeout: jsonTimeout },
-  category: { title: 'Videos por categoría', group: 'reactions', path: '/reacciones/:id', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'alegria', help: 'Por ejemplo alegria, angry o chocar-los-cinco.', limit: 48, timeout: jsonTimeout },
-  random: { title: 'Reacción al azar', group: 'reactions', path: '/reacciones/:id/aleatoria', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'enojo', help: 'Devuelve un enlace elegido al azar de esa categoría.', limit: 48, timeout: jsonTimeout },
-  interaction: { title: 'Interacción compatible', group: 'reactions', path: '/sfw/interaction', param: 'inter', label: 'Identificador de la interacción', sample: 'angry', help: 'Probá angry o happy para obtener un video. Usá list para consultar los identificadores.', limit: 48, file: 'reaccion.mp4', mime: 'video/mp4', acceptsJson: true, timeout: jsonTimeout },
+  interaction: { title: 'Reacción aleatoria', group: 'reactions', path: '/sfw/interaction', param: 'inter', label: 'Acción', sample: 'enojo', placeholder: 'Ej. enojo, alegría o abrazar', help: 'Escribe una acción para recibir un video aleatorio de esa categoría. También se aceptan alias como angry o hug.', limit: 48, file: 'reaccion.mp4', mime: 'video/mp4', acceptsJson: true, timeout: jsonTimeout },
   country: { title: 'Datos de un país', group: 'tools', path: '/tools/country', param: 'country', label: 'País', sample: 'Colombia', help: 'Devuelve información del país en JSON.', limit: 100, timeout: jsonTimeout },
   npmjs: { title: 'Paquete de npm', group: 'tools', path: '/tools/npmjs', param: 'package', label: 'Nombre del paquete', sample: 'axios', help: 'Devuelve los metadatos de un paquete del registro npm.', limit: 214, timeout: jsonTimeout },
-  searchYoutube: { title: 'Buscar en YouTube', group: 'tools', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 160, timeout: jsonTimeout },
+  searchYoutube: { title: 'Buscar en YouTube', group: 'media', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 200, timeout: jsonTimeout },
   status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
   health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout }
 };
 const themes = {
-  night: { label: 'Noche', background: '#14101d' },
-  sakura: { label: 'Sakura', background: '#fff4fb' },
-  jade: { label: 'Jade', background: '#101e1d' }
+  sakura: { label: 'Marfil', background: '#f4f1ec' },
+  night: { label: 'Noche', background: '#1a171d' },
+  jade: { label: 'Jade', background: '#141e1b' }
 };
 const sizes = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
 const checkTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -43,7 +47,7 @@ const form = byId('request-form');
 const input = byId('parameter');
 const secondaryInput = byId('secondary-parameter');
 const routes = byId('routes');
-const filterButtons = [...document.querySelectorAll('#route-filters button')];
+const routeDialog = byId('route-dialog');
 const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const exampleButton = byId('example');
@@ -65,7 +69,8 @@ const healthBadge = byId('health-badge');
 const healthLabel = byId('health-label');
 const healthTime = byId('health-time');
 const refreshButton = byId('refresh-health');
-let selected = 'play';
+let selected;
+let launcher;
 let pending;
 let healthRequest;
 let objectUrl;
@@ -82,11 +87,13 @@ for (const button of themeButtons) {
   button.addEventListener('click', () => {
     const key = button.dataset.themeChoice;
     setTheme(key);
-    button.closest('details').open = false;
+    const picker = button.closest('details');
+    picker.open = false;
+    picker.querySelector('summary').focus();
     try { localStorage.setItem('yae-dashboard-theme', key); } catch {}
   });
 }
-try { setTheme(localStorage.getItem('yae-dashboard-theme') ?? 'night'); } catch {}
+try { setTheme(localStorage.getItem('yae-dashboard-theme') ?? 'sakura'); } catch {}
 
 function elapsed(ms) {
   if (ms < 1000) return Math.round(ms) + ' ms';
@@ -137,61 +144,81 @@ function resetRequest() {
   setResult('empty', 'Envía una solicitud para ver el resultado.');
 }
 
-function selectRoute(key) {
-  if (!Object.hasOwn(endpoints, key)) return;
-  const endpoint = endpoints[key];
-  const previous = endpoints[selected];
-  const sameParameter = endpoint.param === previous.param && endpoint.segment === previous.segment &&
-    endpoint.placeholder === previous.placeholder && endpoint.secondaryParam === previous.secondaryParam;
+function openRoute(key, button) {
   selected = key;
+  launcher = button;
+  const endpoint = endpoints[key];
+  form.reset();
   resetRequest();
-  for (const button of routes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.route === key));
-  byId('current-endpoint').textContent = endpoint.path;
-  byId('parameter-field').hidden = !endpoint.label;
+  byId('route-title').textContent = endpoint.title;
+  byId('route-category').textContent = categories[endpoint.group].title;
+  const parameters = [endpoint.param, endpoint.secondaryParam].filter(Boolean).map(param => param + '=…');
+  byId('current-endpoint').textContent = endpoint.path + (parameters.length ? '?' + parameters.join('&') : '');
+  byId('parameter-field').hidden = !endpoint.param;
   byId('parameter-label').textContent = endpoint.label ?? '';
   byId('secondary-parameter-field').hidden = !endpoint.secondaryParam;
   secondaryInput.placeholder = endpoint.secondarySample ?? '';
   byId('parameter-help').textContent = endpoint.help;
   byId('copy-feedback').textContent = '';
   exampleButton.hidden = !endpoint.sample;
-  if (!sameParameter) {
-    input.value = '';
-    secondaryInput.value = '';
-  }
   input.placeholder = endpoint.placeholder ?? (endpoint.param === 'url' ? 'https://youtu.be/…' : (endpoint.sample ?? ''));
   input.inputMode = endpoint.param === 'url' ? 'url' : 'text';
   input.maxLength = endpoint.limit ?? 0;
+  routeDialog.showModal();
+  (endpoint.param ? input : sendButton).focus();
 }
 
-function renderRoutes(group = 'all') {
-  const entries = Object.entries(endpoints).filter(([, endpoint]) => group === 'all' || endpoint.group === group);
-  const buttons = entries.map(([key, endpoint]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.route = key;
-    const method = document.createElement('span');
-    method.className = 'method';
-    method.textContent = 'GET';
-    const label = document.createElement('span');
-    const name = document.createElement('strong');
-    const path = document.createElement('code');
-    name.textContent = endpoint.title;
-    path.textContent = endpoint.path;
-    label.append(name, path);
-    button.append(method, label);
-    button.addEventListener('click', () => selectRoute(key));
-    return button;
-  });
-  routes.replaceChildren(...buttons);
-  byId('endpoint-count').textContent = entries.length + ' rutas';
-  selectRoute(entries.some(([key]) => key === selected) ? selected : entries[0][0]);
+function renderRoutes() {
+  for (const [group, category] of Object.entries(categories)) {
+    const section = document.createElement('section');
+    section.className = 'category';
+    if (group === 'reactions') section.id = 'reacciones';
+    const header = document.createElement('header');
+    header.className = 'category-header';
+    const icon = document.createElement('span');
+    icon.className = 'category-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = category.icon;
+    const title = document.createElement('h2');
+    title.id = 'category-' + group;
+    title.textContent = category.title;
+    section.setAttribute('aria-labelledby', title.id);
+    header.append(icon, title);
+    const list = document.createElement('ul');
+    list.className = 'category-routes';
+    for (const [key, endpoint] of Object.entries(endpoints)) {
+      if (endpoint.group !== group) continue;
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'route-button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      const method = document.createElement('span');
+      method.className = 'method';
+      method.textContent = 'GET';
+      const label = document.createElement('span');
+      const name = document.createElement('strong');
+      name.className = 'route-name';
+      name.textContent = endpoint.title;
+      const path = document.createElement('code');
+      path.className = 'route-path';
+      path.textContent = endpoint.path;
+      label.append(name, path);
+      const arrow = document.createElement('span');
+      arrow.className = 'route-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '→';
+      button.append(method, label, arrow);
+      button.addEventListener('click', () => openRoute(key, button));
+      row.append(button);
+      list.append(row);
+    }
+    section.append(header, list);
+    routes.append(section);
+  }
 }
 
 function requestUrl(endpoint, value, secondaryValue) {
-  if (endpoint.segment) {
-    if (!/^[a-z0-9-]+$/.test(value)) throw new Error('Usá un identificador como alegria o chocar-los-cinco.');
-    return new URL(endpoint.path.replace(':id', value), location.origin);
-  }
   const url = new URL(endpoint.path, location.origin);
   if (endpoint.param) {
     if (!value) throw new Error('Escribí un valor para enviar la solicitud.');
@@ -207,6 +234,8 @@ function requestUrl(endpoint, value, secondaryValue) {
 function showJson(value) {
   const output = document.createElement('pre');
   output.textContent = JSON.stringify(value, null, 2);
+  output.tabIndex = 0;
+  output.setAttribute('aria-label', 'Cuerpo de la respuesta JSON');
   preview.replaceChildren(output);
 }
 
@@ -367,12 +396,6 @@ async function receiveFile(response, type, request) {
   return new Blob(chunks, { type });
 }
 
-for (const button of filterButtons) {
-  button.addEventListener('click', () => {
-    for (const option of filterButtons) option.setAttribute('aria-pressed', String(option === button));
-    renderRoutes(button.dataset.filter);
-  });
-}
 exampleButton.addEventListener('click', () => {
   const endpoint = endpoints[selected];
   input.value = endpoint.sample;
@@ -545,215 +568,21 @@ async function refreshHealth() {
   }
 }
 
-function setupReactionCatalog() {
-  const select = byId('reaction-category');
-  const filter = byId('reaction-filter');
-  const links = byId('reaction-links');
-  const status = byId('reaction-status');
-  const title = byId('reaction-name');
-  const endpoint = byId('reaction-endpoint');
-  const stage = byId('reaction-stage');
-  const video = byId('reaction-video');
-  const direct = byId('reaction-file');
-  const retry = byId('reaction-retry');
-  const random = byId('reaction-random');
-  let catalog = [];
-  let categoryRequest;
-  let clips = [];
-  let randomRequest;
-  let retryRequest;
-
-  async function getCatalog(path, controller) {
-    const timeout = AbortSignal.timeout(20_000);
-    const signal = controller ? AbortSignal.any([timeout, controller.signal]) : timeout;
-    const response = await fetch(path, { signal, cache: 'no-store' });
-    if (!response.ok) throw new Error('No se pudo consultar el catálogo.');
-    return response.json();
-  }
-
-  function stopVideo() {
-    stage.hidden = true;
-    if (!video.hasAttribute('src')) return;
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-  }
-
-  function playClip(url) {
-    direct.href = url.href;
-    if (video.src !== url.href) video.src = url.href;
-    stage.hidden = false;
-    for (const button of links.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.clip === url.href));
-    video.play().catch(() => {});
-  }
-
-  function reactionUrl(link) {
-    const url = new URL(link, location.origin);
-    if (url.origin === 'https://yae-media-api.onrender.com' && hostedReaction.test(url.pathname)) {
-      return new URL(url.pathname, location.origin);
-    }
-    if (url.protocol !== 'https:' && url.origin !== location.origin) throw new Error('Enlace incompatible.');
-    return url;
-  }
-
-  function clipItem(link, index) {
-    const url = reactionUrl(link);
-    const item = document.createElement('li');
-    const inline = url.origin === location.origin && hostedReaction.test(url.pathname);
-    const control = document.createElement(inline ? 'button' : 'a');
-    control.textContent = 'Video ' + (index + 1);
-    if (inline) {
-      control.type = 'button';
-      control.dataset.clip = url.href;
-      control.setAttribute('aria-pressed', 'false');
-      control.addEventListener('click', () => playClip(url));
-    } else {
-      control.href = url.href;
-      control.target = '_blank';
-      control.rel = 'noopener noreferrer';
-    }
-    item.append(control);
-    return item;
-  }
-
-  async function showCategory() {
-    categoryRequest?.abort();
-    randomRequest?.abort();
-    randomRequest = undefined;
-    random.disabled = true;
-    retry.hidden = true;
-    clips = [];
-    links.replaceChildren();
-    stopVideo();
-    if (!select.value) {
-      endpoint.hidden = true;
-      title.textContent = 'Catálogo de clips';
-      status.textContent = 'No hay categorías que coincidan.';
-      return;
-    }
-    const path = '/reacciones/' + encodeURIComponent(select.value);
-    const controller = new AbortController();
-    categoryRequest = controller;
-    endpoint.href = path;
-    endpoint.hidden = false;
-    endpoint.querySelector('code').textContent = path;
-    title.textContent = select.selectedOptions[0].textContent;
-    status.textContent = 'Cargando clips…';
-    try {
-      const { videos } = await getCatalog(path, controller);
-      if (controller.signal.aborted) return;
-      links.append(...videos.map(clipItem));
-      clips = videos;
-      random.disabled = clips.length === 0;
-      status.textContent = clips.length === 1 ? '1 video' : clips.length + ' videos';
-    } catch {
-      if (controller.signal.aborted) return;
-      status.textContent = 'No se pudieron cargar los clips.';
-      retryRequest = showCategory;
-      retry.hidden = false;
-    } finally {
-      if (categoryRequest === controller) categoryRequest = undefined;
-    }
-  }
-
-  function normalize(value) {
-    return value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  }
-
-  function filterCategories() {
-    if (!catalog.length) return;
-    const term = normalize(filter.value);
-    const value = select.value;
-    const list = catalog.filter(category => normalize(category.nombre + ' ' + category.id).includes(term));
-    select.replaceChildren(...list.map(category => new Option(category.nombre, category.id)));
-    if (list.some(category => category.id === value)) select.value = value;
-    select.disabled = !list.length;
-    if (value !== select.value || !clips.length) void showCategory();
-  }
-
-  async function loadCatalog() {
-    status.textContent = 'Cargando el catálogo…';
-    retry.hidden = true;
-    try {
-      const { categorias } = await getCatalog('/reacciones');
-      catalog = categorias.filter(category => category.total > 0);
-      if (!catalog.length) {
-        status.textContent = 'El catálogo está vacío.';
-        return;
-      }
-      filterCategories();
-    } catch {
-      status.textContent = 'No se pudo consultar el catálogo.';
-      retryRequest = loadCatalog;
-      retry.hidden = false;
-    }
-  }
-
-  random.addEventListener('click', async () => {
-    if (!clips.length || randomRequest) return;
-    const controller = new AbortController();
-    randomRequest = controller;
-    random.disabled = true;
-    const initialStatus = clips.length === 1 ? '1 video' : clips.length + ' videos';
-    status.textContent = 'Eligiendo un clip…';
-    try {
-      const { video: selectedClip } = await getCatalog('/reacciones/' + encodeURIComponent(select.value) + '/aleatoria', controller);
-      if (controller.signal.aborted) return;
-      const url = reactionUrl(selectedClip);
-      const inline = [...links.querySelectorAll('button')].find(button => button.dataset.clip === url.href);
-      const external = [...links.querySelectorAll('a')].find(link => link.href === url.href);
-      if (inline) playClip(url);
-      if (external) external.focus();
-      if (!inline && !external) throw new Error('Clip desconocido');
-      status.textContent = initialStatus + ' · ' + (inline ?? external).textContent + ' elegido';
-    } catch {
-      if (!controller.signal.aborted) status.textContent = 'No se pudo elegir un video al azar.';
-    } finally {
-      if (randomRequest === controller) {
-        randomRequest = undefined;
-        random.disabled = false;
-      }
-    }
-  });
-
-  video.addEventListener('error', () => {
-    if (video.hasAttribute('src')) status.textContent = 'El reproductor no pudo cargar el clip. Probá Abrir MP4.';
-  });
-  filter.addEventListener('input', filterCategories);
-  select.addEventListener('change', showCategory);
-  retry.addEventListener('click', () => void retryRequest?.());
-  void loadCatalog();
+function revealStatus() {
+  byId('estado').open = true;
 }
 
-function setupNavigation() {
-  const links = [...document.querySelectorAll('.navigation a')];
+routeDialog.addEventListener('close', () => {
+  resetRequest();
+  launcher?.focus();
+  launcher = undefined;
+});
 
-  function select(id) {
-    const active = links.find(link => link.hash === '#' + id);
-    if (!active) return;
-    byId('current-section').textContent = active.textContent;
-    for (const link of links) {
-      if (link === active) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    }
-  }
-
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries.find(entry => entry.isIntersecting);
-      if (visible) select(visible.target.id);
-    }, { rootMargin: '-85px 0px -55% 0px' });
-    for (const link of links) observer.observe(byId(link.hash.slice(1)));
-  }
-  window.addEventListener('hashchange', () => select(location.hash.slice(1)));
-  select(location.hash.slice(1) || 'inicio');
-}
-
-for (const image of document.querySelectorAll('.hero-visual img, .brand-mark img')) {
-  function hideBrokenImage() { image.hidden = true; }
-  image.addEventListener('error', hideBrokenImage);
-  if (image.complete && !image.naturalWidth) hideBrokenImage();
-}
+healthBadge.addEventListener('click', revealStatus);
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#estado') revealStatus();
+});
+if (location.hash === '#estado') revealStatus();
 
 refreshButton.addEventListener('click', refreshHealth);
 window.addEventListener('pagehide', () => {
@@ -763,6 +592,4 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('pageshow', event => { if (event.persisted) void refreshHealth(); });
 renderRoutes();
-setupNavigation();
 void refreshHealth();
-setupReactionCatalog();

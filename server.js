@@ -12,7 +12,7 @@ import { loadCatalog } from './catalog.js';
 import { getBrat } from './brat.js';
 import { getEmojiMix } from './emoji-mix.js';
 import { getCountry, getNpmPackage } from './public-tools.js';
-import { reactionCatalog } from './reactions.js';
+import { findReactionAction, reactionCatalog } from './reactions.js';
 import { searchYoutube } from './search-youtube.js';
 import { createStatus } from './status.js';
 
@@ -214,7 +214,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
           const interacciones = [...reactions.byId].filter(([, category]) => category.videos.length).map(([id]) => id);
           return json(res, 200, { interacciones });
         }
-        const category = reactions.byId.get(inter);
+        const category = findReactionAction(reactions, inter);
         if (!category) throw new MediaError(404, 'category_not_found', 'No existe esa categoría de reacciones.');
         if (!category.videos.length) throw new MediaError(404, 'empty_category', 'Esta categoría todavía no tiene videos.');
         const target = new URL(category.videos[randomInt(category.videos.length)]);

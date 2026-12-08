@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
+import { reactionCatalog } from '../reactions.js';
 import { makeServer } from '../server.js';
 
 test('las herramientas publicadas sirven PNG y JSON y validan parámetros ambiguos', async t => {
@@ -31,7 +32,7 @@ test('las herramientas publicadas sirven PNG y JSON y validan parámetros ambigu
   }
 });
 
-test('la ruta de interacciones entrega un video propio y enumera los alias', async t => {
+test('la ruta de interacciones acepta nombres con tildes y espacios y conserva los alias', async t => {
   const server = makeServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -40,11 +41,20 @@ test('la ruta de interacciones entrega un video propio y enumera los alias', asy
   const list = await (await fetch(base + '/sfw/interaction?inter=list')).json();
   assert.ok(list.interacciones.includes('angry'));
   assert.ok(list.interacciones.includes('enojo'));
-  const clip = await fetch(base + '/sfw/interaction?inter=angry', { headers: { Range: 'bytes=0-1023' } });
-  assert.equal(clip.status, 206);
-  assert.equal(clip.headers.get('content-type'), 'video/mp4');
-  assert.equal(clip.headers.get('cache-control'), 'no-store');
-  assert.equal((await clip.arrayBuffer()).byteLength, 1024);
+  for (const [inter, category] of [
+    ['  AnGrY  ', 'enojo'], ['Alegría', 'alegria'], ['alegri\u0301a', 'alegria'],
+    ['PUÑETAZO', 'punetazo'], ['chocar   los cinco', 'chocar-los-cinco'], ['Hacer puchero', 'puchero']
+  ]) {
+    const clip = await fetch(base + '/sfw/interaction?' + new URLSearchParams({ inter }), {
+      headers: { Range: 'bytes=0-1023' }
+    });
+    assert.equal(clip.status, 206, inter);
+    assert.equal(clip.headers.get('content-type'), 'video/mp4');
+    assert.equal(clip.headers.get('cache-control'), 'no-store');
+    const filename = clip.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1];
+    assert.ok(reactionCatalog.byId.get(category).videos.some(url => new URL(url).pathname.endsWith('/' + filename)), inter);
+    assert.equal((await clip.arrayBuffer()).byteLength, 1024);
+  }
   const invalid = await fetch(base + '/sfw/interaction?inter=desconocido');
   assert.equal(invalid.status, 404);
   assert.equal((await invalid.json()).error, 'category_not_found');

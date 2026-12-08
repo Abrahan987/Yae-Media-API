@@ -37,4 +37,16 @@ export function createReactionCatalog(data) {
   return { categorias, byId };
 }
 
+function normalizeAction(value) {
+  return value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s_-]+/g, '-');
+}
+
+export function findReactionAction(catalog, value) {
+  const action = normalizeAction(value);
+  const direct = catalog.byId.get(action);
+  if (direct) return direct;
+  const named = catalog.categorias.find(({ nombre }) => normalizeAction(nombre) === action);
+  return named && catalog.byId.get(named.id);
+}
+
 export const reactionCatalog = createReactionCatalog(reactionData);
