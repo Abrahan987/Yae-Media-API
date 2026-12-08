@@ -1,0 +1,393 @@
+{
+  "enojo": {
+    "nombre": "Enojo",
+    "inter": "angry",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/46aa99c2cfa6cd53dc66996479ce7505dabce87662e22cde5321eccdf12134c0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/33beec7ced3023a770ddde16b73b5983ddc8be11aadb15941607ca9b18ac7931.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d0711f8370f2bec7d83826cdcf67c25ecafc34500361827dd47b82a0a08a132a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/83d6730be3a49ac4c891fc2cb6025958b011c79b3d4dd40a94e11aed369bc9df.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/6f399c55e4b764ee0a6f38d813ef901cc44d331aaafc3a9b879b1cec755508f4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/f77ff872fa8abd3cd24ddc9b737c043728f8e83032e0be2d50d07f36789bdd3a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0e9a7d51da7fbe1329760df2c07eeb507594d38879512d856fcd90f11d4ad9da.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7ad0b2853cbe69776cca5de1af7cd29a328ce93199f52ee5c1fe16da00e9155f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/03cf8b5855b8252b4bf23bbe2d22cae9c7306439f4d7b0e8aa1fa40b4d2f5b0f.mp4"
+    ]
+  },
+  "alegria": {
+    "nombre": "Alegría",
+    "inter": "happy",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/07efa5a76ff810cd5828dbc15d499b40ebbf983c9fcd06546520590a26e75fdf.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/f9cc5045b11b63d6ff8d19e02b69b11a1f1b2213347413c2101094715fdfce3b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/736cbb06ba391f63f6a89865f5a51b507951eebd83a25679be7acbf94855090a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/29013a524c9fe1f7eec4621f7a32002b574fc30445ce5550b04a8fa33a0c4e32.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/ddeecdf41233b28a2a28053520fe00877c0b67bf48f770c451fa7ce3d2b77684.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/23d1fe4f56af054d0a8dfa8d9b0a5ec7a2d931ded6ce66727724097328661026.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/620094d056b9c5649fa7e078e1e5c029700f2c1c25d540037147e5050af2abd0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/dcd84097dc92d210ab3a9fbf9a1c884b1f81d591819bb424c43f00230a51e9c3.mp4"
+    ]
+  },
+  "beso": {
+    "nombre": "Beso",
+    "inter": "kiss",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/d81a7fe5b8c826a70d504b8dec40ba5b88f02d5b55e997dd72f8d0b7ef286ab3.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/fb11da6ba0d378971b1dbafb4779f4ebac43fe117c478aa6af3ae5ed9f9d4b11.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2786d04208544057cc4cae30427934515b2e8ec5062b7330a0015d09e73fb7e7.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d428abcdd384e6beed27e63442b926eb6cdf03a63849ea7356a6bd4327d61286.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7ab37610758da413fc9b80dfe96bd0b998e148cadfbc2bbcdb45ab6c0525b7ca.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9d848c279d518f82d407114685a303d38aaf2c7ff1de1f3f8ce0aac08823953a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9942ad225baa3f1802346eed73a178b2cd81c36fe0245bdde56dfe6a62993cff.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e6e4db8cf42b4fccd7b774a56d6713300a516c52c6d3989d854e6bb5189172d0.mp4"
+    ]
+  },
+  "abrazo": {
+    "nombre": "Abrazo",
+    "inter": "hug",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/b6944367e49a9a61a682cc989fb8de4be8ab39799639934c7b7eef9770aa421d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/acd0c103b82f19cb2d8138a60d347ae91820206b2ef9a78c8e9601b4904ea418.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9a04bea5c2ecfe861bcef2499dc926799ca83ee652c2014a71f7fce26ffb135d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0de227666098edb1d25cc61d9c89668b4d106481dcf40d88bb55308f240bcc08.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/47a164c939f5fd5226e9eb9e0953bea1fc420479030e69c65023e41881e31673.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9e1918e3571035d36b4552de0641fe58bd8dfcea8da7491100ec97a07c0d6673.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b3d0dffbd5a9f9e31d89a4d444f2562f33cfdc0e25e07ad3eae9cc253637af3a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/1657b6c2b0a05481e449057d02460cea4204514f76605c7e18d7104c5e92f067.mp4"
+    ]
+  },
+  "caricia": {
+    "nombre": "Caricia",
+    "inter": "pat",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/6dea814379280ba500978cf93ae8d539ece11e4ec4ceb79feaa50a6b8b31300a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/98ad7202d6f1eb4e283a25ce9ade072048975232990212cbab40cbcdeb87e575.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/28eb75b79362b16c2896064691a36db19a0f0b546333fdbe9394a2d14d269310.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/eee27611acf909d006bd303d2af57ace6c891eb55c903e2c0710688b0401c58e.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/fb3aaf0b82b8e206ccbffefc6a4a8bfacf1bfe5bb72123cac6c15180c0133bec.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/cf328f651b962641453f88937e32c96cdba97918f4f590d78c0d66860ce4d932.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/302187f204e6c841fa4f19bb85f9e59df3430ee56dc4ca29b5f29eb61f32844c.mp4"
+    ]
+  },
+  "bofetada": {
+    "nombre": "Bofetada",
+    "inter": "slap",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/ca07426e22e8d6053d314f45a879a86c2da5343620806c4217888ec4e2c18f57.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/dc0588b3907d435d8ea6478ffff81b3dbd26881ba990bd853214a91ae0270bf1.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/33fd4b7431f01f522dd4656fe8699cd5cef1c4b35f1f49175b896ebb0dc60fdd.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9646ecb9fb1404af86d3afa12ebac4b23fd4184acc75ed0c6935c849ef02c25d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d03e2bf8045bfcad60fd85f13a602f0185fc9a6a0c0e3336f491c35de3a4b584.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7426c3f596e9a9768d901d27982e0f6f7685ab8f30d8c86659567d7fad9ea930.mp4"
+    ]
+  },
+  "acurrucarse": {
+    "nombre": "Acurrucarse",
+    "inter": "cuddle",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/14b2f00087d9f29ae47f9a625ea08f20cc0a24254faf0d5f404792f6685a3d0b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/10f58c811a764a83feb22d6db223501df8e36106b1e1b794d5ae19c1fc5d6eaf.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/29428555d99d4b8cade33cd2a0ef9558ea7f418017759f75598841f873762aee.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/add3493d97b1dbe388d8df82883c4a42eaa809b89f451f4a435d7a244221af05.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d0a54cda9ca323895ae2795e26ae56394353c5ea1e05b5e061b425b9b400aad0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/91de901703f09b7f7021a94d8ffea975154cb3a1ca69de3db69ea7af3b0ff2fb.mp4"
+    ]
+  },
+  "cosquillas": {
+    "nombre": "Cosquillas",
+    "inter": "tickle",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/dc2e1b74589f5a2a9bff7b4716f52eaf754ec96b7096211c2dd3f39e5c1e7a89.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b302d660b38e5956a1ca92f252438170c7eddf8a699470c5a7a87be6b7a883dd.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/bc7c052992b7d7deb66fd9c2126f3aa9ae61370a9e654cfa65d619b1e3cbe52f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/93bb84cc8576738033dc4fbb2aad0032d51ff10575ce94941845a5b5a9e70c1c.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9f5c33a35ac77a36f1ee0e2c68f53ddf545a310d9775f082eaba5fe90172253d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/62cdc9edcf24990537d793e231cee86422ce206a613a00d39c6c87091bc7e7f8.mp4"
+    ]
+  },
+  "punetazo": {
+    "nombre": "Puñetazo",
+    "inter": "punch",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/ffba4676767a8ca9ba04339b4beea231908954c917e62e74f0a865945319c5f2.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/941d93e215d939ce674d85af7dd2b619cf35fde38aa7613ed9d2e7599759b19e.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7b87c0fcd128b63e960d30bed3a6d20b335d90c8548b15e144e129f63aec9e9d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/4978de4ac43b604583665ae42382152fcc1b3d94f18fbebb587c9df198312e44.mp4"
+    ]
+  },
+  "morder": {
+    "nombre": "Morder",
+    "inter": "bite",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7db11699e8625ab495be948dcac14e942a60464e7f2b9dea4446f926836f4b27.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/1e75fe0e597f6cdec35865242cda0ae5400937e482d733cf56a1a211671f079a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7efc678c4c1b352411f6610ccf33e37a2444b574836de6e183b9f0b03a83c1ba.mp4"
+    ]
+  },
+  "bailar": {
+    "nombre": "Bailar",
+    "inter": "dance",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/cce526e2c871bd9ce675699616ba64f5e8f151371f7738bb7b57a3eeedc91a5c.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/728fa2857c23d4f5a6fb65213341fece268474dddb910f662124567212abfc4b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/48964dc9e2932797e699d26ae04c7c182b154f52062c04bf37e729d8a53cbd95.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/de4b1bb6c7ec117200e79e2e9ff7c6a901c7cfdb3ea8d17a2d7e010aece01144.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/20f79d74e84987e53f61581277d9af90eb2305ae4b15a3838745a1a99ef5451f.mp4"
+    ]
+  },
+  "aburrimiento": {
+    "nombre": "Aburrimiento",
+    "inter": "bored",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/e2486ade105809090bab5bca3966b5be444316b55781f16810839a0c9ae92a74.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/a9478757ab5f0270e76e2c9115b551366cafd9ff65b3f3c4b6b8d84c62fe9420.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b6663397396a760c504d620ca49f8e48953fe00a005367ed120de43e3176b506.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b279d8434fa8adeef98e2d2541de63875a38c1f241b977479c7f4c130b060808.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/9421b2e4f17a16b39010b07dd28c82dd097cc0b21888c83f3547a52651fb4cca.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/19df4a9dd187ed7d6b6e73019c11954843329196ee5f2890d7cedb97c23b582f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d3436043b17fcbef7df04fd025e51c589604f14e06ec97d2a96d492379db3d7a.mp4"
+    ]
+  },
+  "llorar": {
+    "nombre": "Llorar",
+    "inter": "cry",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/e98b60b3ec142b839f1bbc414abcd9e71def42ccf801083a084d04e6f180104f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/eddf048f2abe3ed22ba5eb602dec5264506c2484e01e3db89d742d469a1327ef.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/f9d2edbb2362d6a1ae3908fb2812c113f9120b93cbd4cd4b40b44aed5bfb0fb4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e759b342ccc056a099ad077072e5a002b9479fa1426e39f3b5a5ddc8168104b6.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/bbee3978bf3fd167a7ed0922e2d3149bf092731404674df4e049d58334c66a85.mp4"
+    ]
+  },
+  "tristeza": {
+    "nombre": "Tristeza",
+    "inter": "sad",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/b53ec1d6bbe1d97d4fa6103dc604ba4234ba3a626eb2f963ab6da6a856029781.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e18acb556829abb9796d525a0d8a55a135ca8c2edbe4a6f4cdf7632eaf16317a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2ac8bfbe400a31775e56ea4cbc32d27130ded14945537c82467154451d6965df.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/20408b7a0516823bcfd00e71134c0b9d4d980d588fa3b55913f7ff61547c7815.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d34fc80e59af0f24931a5ace2ff0fb6b7fbb0b37f4e71886af569106fa785949.mp4"
+    ]
+  },
+  "miedo": {
+    "nombre": "Miedo",
+    "inter": "scared",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/497c327dae68118d59416493764a7d86248607579b263e48c144ce746b9bf5d6.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/ac8a53ce63b25063cbb19173ecbb62718c8dc8877144815cb7ab460220f5cc78.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/8f44549fc1bd6b454d9ae56e4c5c5631826dc107f12966be77949cf76fb6e15a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/963f1f911b87bb80cfcf9b7af8a2bed7e2d0614db41f05d35a9eedac39662759.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b9eac94d91d4b4d2c5f0795de29367adeab14d5bfa6f8a1511880bae43d68fea.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/562e39d0451d5062292dde032def076d579183d0028bdda72f75d217687e190e.mp4"
+    ]
+  },
+  "sonreir": {
+    "nombre": "Sonreír",
+    "inter": "smile",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/a2f0bef1a1011ba239cdc625fb0fbe8160c2839e0ccd19b574a2242071338e14.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/417a82ccdd166c49ddedda722b86c1040376c71894c3a0e798d4bc226b6d5a8b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/fdf540c15eec9c1cade4d1e1e05948c6ff24d642c6508a43d40c1c3173687359.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d33583da3b1dff0c3ec9aefdb80e4f1d2f081a887499ab539e5e9432285648f6.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/3b4b28e81c83e40fe19ff8ac9431e65c2e4ec82574fb198970be054fb85897e0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/19efeaeb5ee0114625ef571ff1aca4db7b16b9725449eec43d389848c431458e.mp4"
+    ]
+  },
+  "guino": {
+    "nombre": "Guiño",
+    "inter": "wink",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7c9e75d158860acb7dcd2a40d803e5dbd2c182d5577c2b543b81430986ccb589.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/37b3d5945b8d85b922febc996967d22a45ea6eac02b86d3ae3aee10000bd4579.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/84cebb2e24a9225849cde831036887b9b6a1eac0ebcd0f554a3522834e3fca6b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2fa86bbee543d2c0f14a613ecc667e017ccd63c195c472a1f0137b0a58488ed2.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/185fd7fbaacca3819e9486efa5559c6b8eccfb8108e65516f766800f3f62507e.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/53678e963e47ec8255d6684a94b62aabb8ab0f989cb6d43773cadd110a18faf2.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7496e531f418018c14ae0e502ee2913db0c4bc7dab4d1aa235333c31ce6f8852.mp4"
+    ]
+  },
+  "sonrojarse": {
+    "nombre": "Sonrojarse",
+    "inter": "blush",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/f1ab99f3eb703f11b067ead58fd60be63d9792a38b5d952e57e30007becddb78.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/72b7681621f1fc2ab2274dc2d25a01bb26fd2861b3941a2a8ae1de8be4419e63.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/aa52304cbeee8c4d042ef87065f2389c3aeb2def0bf1ba01411a3418bd23a407.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/1bf77c5a8fd3d7f98c59b20f22ebd0f00b9b565e0a2f599b89694257dc5061af.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2928312bd1084bab70da3d44f1096c494c3c8e6b541250f671d5c9eb05671bdc.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0bc0ea451c3a398890f1c72c575e653afda3b2b5489b925d4f942c4d2c4d7495.mp4"
+    ]
+  },
+  "reir": {
+    "nombre": "Reír",
+    "inter": "laugh",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/17281d172598cc3bbdee42a7675ce777f21beca64c25c40387ab49847a926adc.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/c07d6ccfa76be2667646481fc465beac1e1fed0d4ecd57afe148bd74f0422496.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/f247cc4eb0a248a100c138a925fa66bc2b649bbd42d21702792fd57d3170a1e1.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b76e46d4b7d6535688f6696a12a87585e1e8f7766f40b606cb495edc024f2c35.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/5050e55bf2c201e8173f53e149a2f3bb443f7eb1dd3fc5e34a0904947410fb1f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/6f5f869b4f7f684a4e02d0e1b1e1db563ea542d74cf0d5892bab82a5d64697e2.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e61937989678842412b68c955b2acc832e772ee20d7c667eeaec9c2b04c77ea2.mp4"
+    ]
+  },
+  "pensar": {
+    "nombre": "Pensar",
+    "inter": "think",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7ad28e800f61c15ba4437c4770daa31a99e545adf2ca220de96daa433113b3c2.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/83cec472239dffa4294db1abfb388012cdd948f7a65805e7ca51e3496411dda0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/c25ccfc324396d5a189f2a17f73f5681517d095df5ecb0c8595ef38494061b16.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/5f01d88e09cecc03abb62041ee479034a87ab366c7746ab66262c8d2d0c411ea.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/11997a3d5e583104759fdb48941669d5de8b1e85065c85331e4ed1f73a7d866a.mp4"
+    ]
+  },
+  "caminar": {
+    "nombre": "Caminar",
+    "inter": "walk",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/a33ada47f4c8ee8eae6f83b4ce76c40c133687d134a61e0eb5d5bc77e10bd0b4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e2380c4436fcca4dca611ecdfd45a47dc8e9fccc96f1a65d1b535831f3da4fe0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/218cd3c3685213178139e5dfbe49b456847d4577b0e9b3ee116cf6b4ad10710a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0eb88d5841fe978102c577c00e983e1015a704ed1028b47a1cb34eab09fbbfb0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/fc690ada150f8833f3546f63bf0e1d14451636119d82b8739e3f7cc88de523a3.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/ab9d1258bb71d5a4308eaae9f02ba47ed37caec850232e39dbe02e071c29e599.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/dad0f25043ace0bb29d5523feb682acbcf304842e7b9ef74cd3cb1298ce65385.mp4"
+    ]
+  },
+  "correr": {
+    "nombre": "Correr",
+    "inter": "run",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/f78d6e576540b33c9e033e05105a1033f6bc3998ecf0fb3a301818518cbce7d4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/d766414be4829ad0f54126532634067c5d606de50a46f6aadc7c1338608df6e4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/64c77d11b814d5b9107031f00d6649380e50add5e280739e03a204cc84c22bf4.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2756ab2a2f69d8d10d141339f078f7c81c14b2f6cfd06497d44d2e6636bf7811.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/56668e3d16a749f715e9ed072c1f2adb7de72785e044cee19fe74b324767fe0f.mp4"
+    ]
+  },
+  "comer": {
+    "nombre": "Comer",
+    "inter": "eat",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7757b42cb73346c4d3c301b08906922fa2ad33b6aeb83745b2a7e503b25aa50f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/90e7113cb4f1fb49db7225138b6e4ef0ee6c215d4ad0a76e333567aa240cb4bc.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/abdacbf3e1ad190f6e99664a2a14027b9eba48b5a3ea69acb9400d6d27f9fb7f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/ade06ae83d97abb6e4fa545cde2c93c0626dfc24838546756db8ce999df3d2db.mp4"
+    ]
+  },
+  "dormir": {
+    "nombre": "Dormir",
+    "inter": "sleep",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7617e029e597adf4094a583488c2bdfb80c1c4eb3cb2a1997e52e419680ba46b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/ac02e3d0cfd031464b7eb1de9427b64a9d633834971e9a81550eb70f8fdfa026.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e463242dfd63781908f598b3bbae382661edc66157889887cba160e48c33c3c1.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/3d3149bbf859a229357053f82237e65f5de4082f62fb780a1fb07dad52cbaa18.mp4"
+    ]
+  },
+  "puchero": {
+    "nombre": "Hacer puchero",
+    "inter": "pout",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/c6a585b0351991f2059c77b1e55c8389234fed08741175357efbc649a4731917.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/4a7ecef86f57f0620ea384e38953a7faf776c97370e5d84d263ff72565c2c8d5.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/6aaf2312949854ba47ccf4861017018f2d66d12915835a97ac2b1e71f7e92c0c.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/278e53a7c79e64f3c32ee276d6573fe61f198ede51f6b1b6da615d6167841e36.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/bd739daa8e4b314715e724fc98322aaa38205807e7a2f6d57fc5fefcbbbb78bb.mp4"
+    ]
+  },
+  "chocar-los-cinco": {
+    "nombre": "Chocar los cinco",
+    "inter": "highfive",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/4032f69f58a87854d210a0c1d9ae890dce506bb7f9116ed2f33c00a0afd9bd39.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/223ec33528c0af3dafb46e0b84e3d2f24514494882a45ec045c9377e4f92a3ef.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0ce3776790f20e50e6b4f0169671ee6efee9b9dd9041f022d6f24f0b504db707.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/f061e00c39295ae88d0586dc53f70cc558593ac0f98c56521e6ab365eda96ce4.mp4"
+    ]
+  },
+  "tomarse-de-la-mano": {
+    "nombre": "Tomarse de la mano",
+    "inter": "handhold",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/b8d40710c7b6d24d6505acfeaa00ab0437020af1c28c44e0a71e73e817595cbc.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/684f9baa5dd006540611cbb421eaa6f95cc70d30a3fec2e15d3f4682c7e24855.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/599259892ee3466f5b21d4407c9841e679bc95b26b8062aa2249e64b7bd6077d.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/8721a4632651950c5161dd7986e48d39b49f0b65a8b1f5556e7c85dad7b2a243.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/060b929e93cd58ee9e9557873ce2f029b722ddd3e2f51a4a902469f294a94c18.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2000f3f3fb8aab9efa570bc8dd0f27d96a00d29b97050c9328139cf361f9e537.mp4"
+    ]
+  },
+  "saludar": {
+    "nombre": "Saludar",
+    "inter": "wave",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/aa3029318b8c27428df0c8e7e07150ba4b89bce66c186afec7062aa5935d694a.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/dcace5afad09d20a8990a236613127fbcace9b60408fb9bd4d034d7606278b1e.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b6066fdca2135d974e1d91830212adfabbd959b6ce1c29b23f1b50b5e44ef406.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/6f17636908f257a66e9ce23b9849dd3801fd9cd2e5c8a68981de4745f207902c.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/284753ed5bbd59beeb8e6256d48fc29fe7cb9f411c3811b5e0b8534e106fd53b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/aea609b34d75961a4e578bc98dcbca9670b615d0a4ff3c89ee903146e49167f7.mp4"
+    ]
+  },
+  "aplaudir": {
+    "nombre": "Aplaudir",
+    "inter": "clap",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/e42f5077b62052da1cd780902ba13c2ebe31adf8880866dd5122a922352705a5.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/28d805de7b2ee74570196fcb7fecf5377bdc37e2f93166b6e282afdcb7efb5b6.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/1fee6d3349d9ea2b7005eb831288c38b2a5c11bd86b92b6e34f47912fc9a1226.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/35339df6d54321cf4fb2a09981478e13133f969a2455b3f5caff9a67667ca93f.mp4"
+    ]
+  },
+  "verguenza-ajena": {
+    "nombre": "Vergüenza ajena",
+    "inter": "cringe",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/866299e68eaa7fc3dc192fc6a327260d6e714bf2cf042211c0a0e4fa59e7105f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/c86aaae7df2f3955b32e83e8beabad5965cb6390adfa761d9f4e3fac3019f922.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/4617fb0a35849dad74fb46c9871b87a731c311f701c12f109de51a8238fc115b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/373ce8455b437ef93a97158e69296a4f02a8e8bc910a8cabf0417a9dfba22cec.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/c300f1699af394f5cd47c98945d5de2859db56cc48796c7f16d0bca37c608bb1.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/1101222649e2afedbdcafefc507e80bf79ff719bb1d92294a0ba9da5b505f7b7.mp4"
+    ]
+  },
+  "golpecito": {
+    "nombre": "Golpecito",
+    "inter": "bonk",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/4ceebea602b815fd7a75aa4508262d0ec371b8d29855fa990ec9216199bb2e98.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/0c11037e9b511a644545b0317b0d349e3b8a9a31affb28114d938ed20550e93f.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/7330584c0eb3bdce1c71f8fcdfeffa3540f9d14d1a8a6bb4bd0760bae5284de5.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/61cab98950fdbda548e324a8d7e8e71b48ca920a7f4b6eb103d15f3c7e6a015e.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/86008783532d3a3bd0035dd57a852e68a7e40ae215050d9a385c61062a0b9941.mp4"
+    ]
+  },
+  "lamer": {
+    "nombre": "Lamer",
+    "inter": "lick",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/7751ea71e631ca4aeb415b2ae6ae48bc11ed02f6c26b7e6f5fd693934fb794bd.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/3f305c53783684de505e93e45ab6c56a60946d0f710965401dede5dba4c458d0.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2cdf533c466cbdd36eb992f8b6eefeddc91aac933dc8e6e78b0aae365b04dd31.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/42ca3d300f458c68ccd845c6759a0ba50bd0e73a35b6aa4c31a756e22b4bccdd.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/b0b3346626aebcf95d1548de104c9c244264f360fa0d8b02ed0bfeebf1362591.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/289f13fdeffb97e7c3afe44db74e1ff1610e69da7b0a422dd859163afa98cd09.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/257113a2304dfa2b9f31d614ed2aadd95d52ea202495cb013e1310d1c0938b3a.mp4"
+    ]
+  },
+  "matar": {
+    "nombre": "Matar",
+    "inter": "kill",
+    "videos": [
+      "https://yae-media-api.onrender.com/reacciones/archivos/0d61c12294d149376e44e3c1b8316b637fbfb4ef40be7fec6e5f5cee9d2a6121.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/2293e9e4e55956e9e0a2b84a29448b42786b3fe8a50cc7a4363ce7a407434c71.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/a8c055d682f2faadbb53ee97657652f785efce1a4532b34c4adcc08102071327.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/fed06160864d450de2724db6c95b57c18f78e1b5be49e2331858ec2bc3902da9.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/3ee9af277d3e5233907d37aacb9d6ef91ed1db4f9fafb48f045a5292af99051b.mp4",
+      "https://yae-media-api.onrender.com/reacciones/archivos/e52833e7745aec7f7e13080450f7c723576c5dc4b46311c3043ce96f3dbf3c5a.mp4"
+    ]
+  }
+}

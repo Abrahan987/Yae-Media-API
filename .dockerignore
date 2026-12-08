@@ -8,6 +8,8 @@
 !provider-routing.js
 !catalog.js
 !brat.js
+!reactions.js
+!reactions.json
 !public/
 !public/dashboard.html
 !public/dashboard.css
@@ -17,3 +19,6 @@
 !tracks/
 !tracks/*.mp3
 !tracks/*.wav
+!reaction-clips/
+!reaction-clips/.gitkeep
+!reaction-clips/*.mp4

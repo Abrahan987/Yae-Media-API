@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#100d18">
   <title>Estudio de Yae · Yae Media API</title>
-  <link rel="stylesheet" href="/dashboard.css?v=studio">
-  <script src="/dashboard.js?v=jere" defer></script>
+  <link rel="stylesheet" href="/dashboard.css?v=reactions">
+  <script src="/dashboard.js?v=reactions" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Ir al contenido</a>
@@ -22,6 +22,10 @@
         <a href="/dashboard" aria-current="page">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 9.5h17M10 9.5v11"/></svg>
           <span>Panel</span>
+        </a>
+        <a href="#reacciones" id="reactions-nav" hidden>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+          <span>Reacciones</span>
         </a>
         <a href="/?format=json">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></svg>
@@ -124,6 +128,18 @@
           </section>
         </section>
       </div>
+      <section class="panel reaction-panel" id="reacciones" aria-labelledby="reactions-title" hidden>
+        <div class="panel-header">
+          <h2 id="reactions-title">Reacciones</h2>
+          <a class="endpoint reaction-endpoint" id="reaction-endpoint" href="/reacciones"><span>GET</span><code>/reacciones</code></a>
+        </div>
+        <div class="field reaction-field">
+          <label for="reaction-category">Categoría</label>
+          <select id="reaction-category"></select>
+        </div>
+        <p class="result-message reaction-status" id="reaction-status" role="status"></p>
+        <ul class="reaction-links" id="reaction-links" aria-label="Videos de la categoría"></ul>
+      </section>
     </main>
   </div>
 </body>

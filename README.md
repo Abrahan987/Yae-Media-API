@@ -13,6 +13,9 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 | GET | `/mp4?url=ENLACE` | Video MP4 con audio, H.264/AAC hasta 720p, `video/mp4` |
 | GET | `/brat?text=TEXTO` | Sticker WebP estático de 512 × 512 |
 | GET | `/bratv?text=TEXTO` | Sticker WebP animado de 512 × 512 |
+| GET | `/reacciones` | Categorías de reacciones con la cantidad de videos de cada una |
+| GET | `/reacciones/enojo` | Lista de enlaces directos para la categoría `enojo` |
+| GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/dashboard` | Estado de la API, ejemplos y pruebas desde el navegador |
 | GET | `/` | Dashboard para el navegador e índice JSON para clientes de la API |
@@ -31,6 +34,14 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
 ```
 
 El dashboard permite probar Brat, BratV, Play, MP3 y MP4 desde el navegador, previsualizar el resultado y descargarlo. Se abre en `/dashboard` o desde la raíz del servicio. Podés elegir la paleta y cancelar las solicitudes en curso. El panel muestra el tiempo de espera y el progreso de transferencia cuando conoce el tamaño del archivo.
+
+## Reacciones
+
+El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. Los clips alojados por Yae se incluyen en el despliegue desde `reaction-clips/`. El dashboard muestra las categorías que tienen videos.
+
+`/reacciones` lista las categorías y `/reacciones/alegria` devuelve sus enlaces en `videos`. El catálogo incluye los identificadores que ya usa el bot, así que `/reacciones/happy` consulta la misma categoría. El bot puede elegir un enlace de esa lista y enviar el archivo por WhatsApp. Yae responde con el catálogo guardado en el despliegue, así que cada consulta se resuelve localmente.
+
+Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
 
 ## Descargas de YouTube
 

@@ -1,12 +1,13 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
 
 import { loadCatalog } from './catalog.js';
 import { getBrat } from './brat.js';
+import { reactionCatalog } from './reactions.js';
 
 const routes = new Map([
   ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
@@ -56,6 +57,20 @@ function byteRange(header, size) {
   throw new MediaError(416, 'invalid_range', 'El rango solicitado está fuera del archivo.');
 }
 
+async function serveMediaFile(req, res, { path, size }, headers) {
+  let range;
+  try { range = byteRange(req.headers.range, size); }
+  catch (error) { res.setHeader('Content-Range', 'bytes */' + size); throw error; }
+  if (range) res.setHeader('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
+  res.writeHead(range ? 206 : 200, {
+    ...headers,
+    'Accept-Ranges': 'bytes',
+    'Content-Length': range ? range.end - range.start + 1 : size
+  });
+  if (req.method === 'HEAD') return res.end();
+  await pipeline(createReadStream(path, range ?? {}), res);
+}
+
 function preparationTiming(start, lease) {
   const elapsed = ['prepare;dur=' + (performance.now() - start).toFixed(1)];
   if (lease?.cache !== 'HIT') {
@@ -67,7 +82,7 @@ function preparationTiming(start, lease) {
   return elapsed.join(', ');
 }
 
-export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
+export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog) {
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider');
@@ -90,10 +105,34 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
         if (url.searchParams.get('format') !== 'json' && /(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
           return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
         }
-        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
+      const reactionClip = /^\/reacciones\/archivos\/([a-f0-9]{64}\.mp4)$/.exec(url.pathname);
+      if (reactionClip) {
+        const filename = reactionClip[1];
+        const path = new URL('./reaction-clips/' + filename, import.meta.url);
+        const info = await lstat(path).catch(error => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+          throw error;
+        });
+        if (!info?.isFile() || info.size === 0) throw new MediaError(404, 'reaction_clip_not_found', 'No existe ese video de reacción.');
+        if (res.destroyed) return;
+        return await serveMediaFile(req, res, { path, size: info.size }, {
+          'Content-Type': 'video/mp4',
+          'Content-Disposition': 'inline; filename="' + filename + '"',
+          'Cache-Control': 'public, max-age=31536000, immutable'
+        });
+      }
+      const reaction = /^\/reacciones(?:\/([a-z0-9-]+))?\/?$/.exec(url.pathname);
+      if (reaction) {
+        const id = reaction[1];
+        if (!id) return json(res, 200, { categorias: reactions.categorias });
+        const category = reactions.byId.get(id);
+        if (!category) throw new MediaError(404, 'category_not_found', 'No existe esa categoría de reacciones.');
+        return json(res, 200, category);
+      }
       const sticker = stickerRoutes.get(url.pathname);
       if (sticker) {
         const texts = url.searchParams.getAll('text');
@@ -121,18 +160,11 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog()) {
       res.setHeader('Server-Timing', preparationTiming(prepareStarted, lease));
       if (lease.cache) res.setHeader('X-Yae-Cache', lease.cache);
       if (lease.timings?.provider) res.setHeader('X-Yae-Provider', lease.timings.provider);
-      let range;
-      try { range = byteRange(req.headers.range, file.size); }
-      catch (error) { res.setHeader('Content-Range', 'bytes */' + file.size); throw error; }
-      if (range) res.setHeader('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + file.size);
-      res.writeHead(range ? 206 : 200, {
-        'Content-Type': types[format], 'Accept-Ranges': 'bytes',
+      return await serveMediaFile(req, res, file, {
+        'Content-Type': types[format],
         'Content-Disposition': 'attachment; filename="' + fileLabel(id) + '.' + format + '"',
-        'Content-Length': range ? range.end - range.start + 1 : file.size,
         'Cache-Control': 'public, max-age=600'
       });
-      if (req.method === 'HEAD') return res.end();
-      await pipeline(createReadStream(file.path, range ?? {}), res);
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
       if (prepareStarted !== undefined && !res.hasHeader('Server-Timing')) {

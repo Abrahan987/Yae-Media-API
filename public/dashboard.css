@@ -277,7 +277,7 @@ button:disabled { cursor: wait; opacity: .66; }
 .endpoint code { color: var(--text); }
 
 .field label { display: block; margin-bottom: .48rem; color: var(--text); font-size: .83rem; font-weight: 650; }
-.field input {
+.field input, .field select {
   display: block;
   width: 100%;
   min-height: 45px;
@@ -290,7 +290,7 @@ button:disabled { cursor: wait; opacity: .66; }
   transition: border-color .18s, box-shadow .18s;
 }
 .field input::placeholder { color: var(--dim); opacity: 1; }
-.field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
 .field-note { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: .21rem .7rem; margin-top: .29rem; }
 .field-note small { color: var(--muted); font-size: .74rem; line-height: 1.35; }
 .text-button { min-height: 30px; padding: .21rem 0; border: 0; background: transparent; color: var(--accent); font-size: .74rem; font-weight: 670; white-space: nowrap; }
@@ -317,6 +317,14 @@ button:disabled { cursor: wait; opacity: .66; }
 .control.primary:hover:not(:disabled) { --button-fill: var(--accent-bright); }
 .control.secondary { --button-border: var(--border); }
 .control.secondary:hover:not(:disabled) { --button-border: var(--accent); }
+
+.reaction-panel { margin-top: clamp(.8rem, 1.5vw, 1.3rem); scroll-margin-top: .85rem; }
+.reaction-panel .panel-header { flex-wrap: wrap; }
+.reaction-field { max-width: 24rem; }
+.reaction-endpoint { text-decoration: none; overflow-wrap: anywhere; }
+.reaction-endpoint:hover { border-color: var(--accent); }
+.reaction-panel .reaction-status { margin-top: .7rem; }
+.reaction-links { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0 0; padding: 0; list-style: none; }
 
 .result {
   display: grid;

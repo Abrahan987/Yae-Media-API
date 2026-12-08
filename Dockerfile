@@ -7,8 +7,9 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/media/bin:${PATH}" NODE_ENV=production PORT=10000
 WORKDIR /app
-COPY --chown=node:node package.json server.js media.js savetube.js prexzy.js jere.js provider-routing.js catalog.js brat.js ./
+COPY --chown=node:node package.json server.js media.js savetube.js prexzy.js jere.js provider-routing.js catalog.js brat.js reactions.js reactions.json ./
 COPY --chown=node:node tracks/ ./tracks/
+COPY --chown=node:node reaction-clips/ ./reaction-clips/
 COPY --chown=node:node public/ ./public/
 USER node
 EXPOSE 10000

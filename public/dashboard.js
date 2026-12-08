@@ -380,6 +380,64 @@ async function refreshHealth() {
   }
 }
 
+async function loadReactionCatalog() {
+  const select = byId('reaction-category');
+  const links = byId('reaction-links');
+  const status = byId('reaction-status');
+  const endpoint = byId('reaction-endpoint');
+  let generation = 0;
+
+  async function getCatalog(path) {
+    const response = await fetch(path, { signal: AbortSignal.timeout(12_000) });
+    if (!response.ok) throw new Error('No se pudo consultar el catálogo.');
+    return response.json();
+  }
+
+  async function showCategory() {
+    const current = ++generation;
+    const path = '/reacciones/' + encodeURIComponent(select.value);
+    endpoint.href = path;
+    endpoint.querySelector('code').textContent = path;
+    links.replaceChildren();
+    status.textContent = 'Cargando reacciones…';
+    try {
+      const { videos } = await getCatalog(path);
+      if (current !== generation) return;
+      const items = videos.map((value, index) => {
+        const url = new URL(value);
+        if (url.protocol !== 'https:') throw new Error('Enlace incompatible.');
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'control secondary';
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Ver video ' + (index + 1);
+        item.append(link);
+        return item;
+      });
+      links.append(...items);
+      status.textContent = items.length === 1 ? '1 video' : items.length + ' videos';
+    } catch {
+      if (current === generation) status.textContent = 'No se pudieron cargar los videos. Volvé a cargar la página.';
+    }
+  }
+
+  try {
+    const { categorias } = await getCatalog('/reacciones');
+    for (const category of categorias) {
+      if (category.total > 0) select.add(new Option(category.nombre, category.id));
+    }
+    if (!select.options.length) return;
+  } catch {
+    return;
+  }
+  byId('reacciones').hidden = false;
+  byId('reactions-nav').hidden = false;
+  select.addEventListener('change', showCategory);
+  await showCategory();
+}
+
 refreshButton.addEventListener('click', refreshHealth);
 window.addEventListener('pagehide', () => {
   resetRequest();
@@ -389,3 +447,4 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', event => { if (event.persisted) void refreshHealth(); });
 selectRoute('mp3');
 void refreshHealth();
+void loadReactionCatalog();
