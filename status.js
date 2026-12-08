@@ -6,11 +6,12 @@ export function createStatus({ categorias }) {
     api: { estado: 'operativo', rutas: ['/health', '/status'] },
     reacciones: {
       estado: videos > 0 ? 'operativo' : 'sin_contenido',
-      rutas: ['/reacciones', '/reacciones/:id', '/reacciones/:id/aleatoria']
+      rutas: ['/reacciones', '/reacciones/:id', '/reacciones/:id/aleatoria', '/sfw/interaction']
     },
     stickers: { estado: 'sin_verificar', rutas: ['/brat', '/bratv'] },
     descargas: { estado: 'sin_verificar', rutas: ['/play', '/mp3', '/mp4'] },
-    redes: { estado: 'sin_verificar', rutas: ['/ig', '/fb', '/tt'] }
+    redes: { estado: 'sin_verificar', rutas: ['/ig', '/fb', '/tt'] },
+    herramientas: { estado: 'sin_verificar', rutas: ['/tools/emojimix', '/tools/country', '/tools/npmjs', '/search/yt'] }
   };
 
   return () => ({

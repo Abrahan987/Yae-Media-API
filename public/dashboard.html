@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#14101d">
   <meta name="description" content="Estudio de Yae Miku para probar descargas, crear stickers y explorar reacciones.">
   <title>Yae Miku · Estudio multimedia</title>
-  <link rel="stylesheet" href="/dashboard.css?v=2">
-  <script src="/dashboard.js?v=4" defer></script>
+  <link rel="stylesheet" href="/dashboard.css?v=3">
+  <script src="/dashboard.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Ir al contenido</a>
@@ -97,6 +97,7 @@
                 <button type="button" data-filter="media" aria-pressed="false">Multimedia</button>
                 <button type="button" data-filter="stickers" aria-pressed="false">Stickers</button>
                 <button type="button" data-filter="reactions" aria-pressed="false">Reacciones</button>
+                <button type="button" data-filter="tools" aria-pressed="false">Consultas</button>
                 <button type="button" data-filter="service" aria-pressed="false">Estado</button>
               </div>
               <div id="routes" class="route-list" role="group" aria-label="Seleccionar endpoint"></div>
@@ -112,9 +113,15 @@
               </div>
 
               <form id="request-form">
-                <div id="parameter-field" class="parameter-field">
-                  <label for="parameter" id="parameter-label">Canción, enlace o ID</label>
-                  <input type="text" id="parameter" autocomplete="off" spellcheck="false" aria-describedby="parameter-help">
+                <div class="parameter-fields">
+                  <div id="parameter-field" class="parameter-field">
+                    <label for="parameter" id="parameter-label">Canción, enlace o ID</label>
+                    <input type="text" id="parameter" autocomplete="off" spellcheck="false" aria-describedby="parameter-help">
+                  </div>
+                  <div id="secondary-parameter-field" class="parameter-field" hidden>
+                    <label for="secondary-parameter">Segundo emoji</label>
+                    <input type="text" id="secondary-parameter" maxlength="32" autocomplete="off" spellcheck="false" aria-describedby="parameter-help">
+                  </div>
                 </div>
                 <p id="parameter-help" class="parameter-help"></p>
                 <div class="request-actions">

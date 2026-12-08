@@ -93,6 +93,11 @@ test('las tres rutas públicas sirven MP4 y conservan los rangos y la caché', a
     assert.equal(range.status, 206);
     assert.equal(range.headers.get('x-yae-cache'), 'HIT');
     assert.equal(await range.text(), 'test');
+    url.pathname = '/dl/' + platform;
+    const alias = await fetch(url);
+    assert.equal(alias.status, 200);
+    assert.equal(alias.headers.get('x-yae-cache'), 'HIT');
+    assert.equal(await alias.text(), 'test-mp4');
   }
   assert.equal(prepared.length, 3);
   const invalid = await fetch(base + '/ig?' + new URLSearchParams({ url: links[2][2] }));

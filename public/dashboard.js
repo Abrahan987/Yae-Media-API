@@ -19,9 +19,14 @@ const endpoints = {
   brat: { title: 'Sticker Brat', group: 'stickers', path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'WebP estático de 512 × 512. Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratv: { title: 'Sticker BratV', group: 'stickers', path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'WebP animado en el que aparecen las palabras una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratvideo: { title: 'Brat animado en video', group: 'stickers', path: '/canvas/bratvideo', param: 'text', label: 'Texto de la animación', sample: 'hola soy Yae', help: 'Devuelve la animación Brat en formato MP4.', limit: 160, file: 'bratv.mp4', mime: 'video/mp4', timeout: stickerTimeout },
+  emojimix: { title: 'Mezclar emojis', group: 'stickers', path: '/tools/emojimix', param: 'emoji1', secondaryParam: 'emoji2', label: 'Primer emoji', sample: '😺', secondarySample: '✨', help: 'Poné un emoji en cada campo para obtener una imagen PNG.', limit: 32, file: 'emojimix.png', mime: 'image/png', timeout: jsonTimeout },
   reactions: { title: 'Catálogo de reacciones', group: 'reactions', path: '/reacciones', help: 'Lista las categorías y su cantidad de videos.', timeout: jsonTimeout },
   category: { title: 'Videos por categoría', group: 'reactions', path: '/reacciones/:id', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'alegria', help: 'Por ejemplo alegria, angry o chocar-los-cinco.', limit: 48, timeout: jsonTimeout },
   random: { title: 'Reacción al azar', group: 'reactions', path: '/reacciones/:id/aleatoria', segment: true, label: 'Nombre corto o alias de la categoría', sample: 'enojo', help: 'Devuelve un enlace elegido al azar de esa categoría.', limit: 48, timeout: jsonTimeout },
+  interaction: { title: 'Interacción compatible', group: 'reactions', path: '/sfw/interaction', param: 'inter', label: 'Identificador de la interacción', sample: 'angry', help: 'Probá angry o happy para obtener un video. Usá list para consultar los identificadores.', limit: 48, file: 'reaccion.mp4', mime: 'video/mp4', acceptsJson: true, timeout: jsonTimeout },
+  country: { title: 'Datos de un país', group: 'tools', path: '/tools/country', param: 'country', label: 'País', sample: 'Colombia', help: 'Devuelve información del país en JSON.', limit: 100, timeout: jsonTimeout },
+  npmjs: { title: 'Paquete de npm', group: 'tools', path: '/tools/npmjs', param: 'package', label: 'Nombre del paquete', sample: 'axios', help: 'Devuelve los metadatos de un paquete del registro npm.', limit: 214, timeout: jsonTimeout },
+  searchYoutube: { title: 'Buscar en YouTube', group: 'tools', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 160, timeout: jsonTimeout },
   status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
   health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout }
 };
@@ -36,6 +41,7 @@ const checkTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-di
 const byId = id => document.getElementById(id);
 const form = byId('request-form');
 const input = byId('parameter');
+const secondaryInput = byId('secondary-parameter');
 const routes = byId('routes');
 const filterButtons = [...document.querySelectorAll('#route-filters button')];
 const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
@@ -136,17 +142,22 @@ function selectRoute(key) {
   const endpoint = endpoints[key];
   const previous = endpoints[selected];
   const sameParameter = endpoint.param === previous.param && endpoint.segment === previous.segment &&
-    endpoint.placeholder === previous.placeholder;
+    endpoint.placeholder === previous.placeholder && endpoint.secondaryParam === previous.secondaryParam;
   selected = key;
   resetRequest();
   for (const button of routes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.route === key));
   byId('current-endpoint').textContent = endpoint.path;
   byId('parameter-field').hidden = !endpoint.label;
   byId('parameter-label').textContent = endpoint.label ?? '';
+  byId('secondary-parameter-field').hidden = !endpoint.secondaryParam;
+  secondaryInput.placeholder = endpoint.secondarySample ?? '';
   byId('parameter-help').textContent = endpoint.help;
   byId('copy-feedback').textContent = '';
   exampleButton.hidden = !endpoint.sample;
-  if (!sameParameter) input.value = '';
+  if (!sameParameter) {
+    input.value = '';
+    secondaryInput.value = '';
+  }
   input.placeholder = endpoint.placeholder ?? (endpoint.param === 'url' ? 'https://youtu.be/…' : (endpoint.sample ?? ''));
   input.inputMode = endpoint.param === 'url' ? 'url' : 'text';
   input.maxLength = endpoint.limit ?? 0;
@@ -176,7 +187,7 @@ function renderRoutes(group = 'all') {
   selectRoute(entries.some(([key]) => key === selected) ? selected : entries[0][0]);
 }
 
-function requestUrl(endpoint, value) {
+function requestUrl(endpoint, value, secondaryValue) {
   if (endpoint.segment) {
     if (!/^[a-z0-9-]+$/.test(value)) throw new Error('Usá un identificador como alegria o chocar-los-cinco.');
     return new URL(endpoint.path.replace(':id', value), location.origin);
@@ -185,6 +196,10 @@ function requestUrl(endpoint, value) {
   if (endpoint.param) {
     if (!value) throw new Error('Escribí un valor para enviar la solicitud.');
     url.searchParams.set(endpoint.param, value);
+  }
+  if (endpoint.secondaryParam) {
+    if (!secondaryValue) throw new Error('Escribí el segundo emoji.');
+    url.searchParams.set(endpoint.secondaryParam, secondaryValue);
   }
   return url;
 }
@@ -199,7 +214,7 @@ function showFile(blob, type, endpoint) {
   objectUrl = URL.createObjectURL(blob);
   if (type.startsWith('image/')) {
     const image = document.createElement('img');
-    image.alt = 'Vista previa del sticker generado';
+    image.alt = 'Vista previa de la imagen generada';
     image.src = objectUrl;
     preview.append(image);
   } else if (type.startsWith('audio/') || type.startsWith('video/')) {
@@ -358,7 +373,12 @@ for (const button of filterButtons) {
     renderRoutes(button.dataset.filter);
   });
 }
-exampleButton.addEventListener('click', () => { input.value = endpoints[selected].sample; input.focus(); });
+exampleButton.addEventListener('click', () => {
+  const endpoint = endpoints[selected];
+  input.value = endpoint.sample;
+  secondaryInput.value = endpoint.secondarySample ?? '';
+  input.focus();
+});
 clearButton.addEventListener('click', () => {
   form.reset();
   resetRequest();
@@ -370,7 +390,8 @@ byId('copy-request').addEventListener('click', async () => {
   const route = selected;
   try {
     const endpoint = endpoints[route];
-    const url = requestUrl(endpoint, input.value.trim() || endpoint.sample || '');
+    const url = requestUrl(endpoint, input.value.trim() || endpoint.sample || '',
+      secondaryInput.value.trim() || endpoint.secondarySample || '');
     await navigator.clipboard.writeText(url.href);
     if (selected === route) feedback.textContent = 'URL copiada.';
   } catch {
@@ -389,8 +410,12 @@ form.addEventListener('submit', async event => {
   const endpoint = endpoints[selected];
   resetRequest();
   let url;
-  try { url = requestUrl(endpoint, input.value.trim()); }
-  catch (error) { setResult('error', error.message); input.focus(); return; }
+  try { url = requestUrl(endpoint, input.value.trim(), secondaryInput.value.trim()); }
+  catch (error) {
+    setResult('error', error.message);
+    (endpoint.secondaryParam && input.value.trim() ? secondaryInput : input).focus();
+    return;
+  }
   const request = { controller: new AbortController(), start: performance.now(), receiving: false };
   pending = request;
   setBusy(true);
@@ -409,7 +434,7 @@ form.addEventListener('submit', async event => {
       return;
     }
     const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
-    if (!endpoint.mime) {
+    if (!endpoint.mime || (endpoint.acceptsJson && type === 'application/json')) {
       if (type !== 'application/json') {
         await response.body?.cancel();
         if (pending === request) setResult('error', 'La API respondió con un formato inesperado.', metaFor(response, request.start));
@@ -462,7 +487,8 @@ function setHealth(state, label) {
 }
 
 function renderServiceStatus(services) {
-  const names = { api: 'API HTTP', reacciones: 'Reacciones', stickers: 'Stickers', descargas: 'Descargas externas', redes: 'Redes sociales' };
+  const names = { api: 'API HTTP', reacciones: 'Reacciones', stickers: 'Stickers',
+    descargas: 'Descargas externas', redes: 'Redes sociales', herramientas: 'Herramientas' };
   const labels = { operativo: 'Operativo', sin_contenido: 'Sin contenido', sin_verificar: 'Sin comprobación activa' };
   const rows = Object.entries(services).map(([key, service]) => {
     const row = document.createElement('div');

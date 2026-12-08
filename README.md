@@ -16,9 +16,15 @@ API pública para bots. Pasale el enlace a un video de YouTube, Instagram, Faceb
 | GET | `/tt?url=ENLACE` | Video público de TikTok en MP4 sin marca de agua identificada |
 | GET | `/brat?text=TEXTO` | Sticker WebP estático de 512 × 512 |
 | GET | `/bratv?text=TEXTO` | Sticker WebP animado de 512 × 512 |
+| GET | `/tools/emojimix?emoji1=😺&emoji2=✨` | Imagen PNG que combina dos emojis |
+| GET | `/tools/country?country=Colombia` | Datos de un país en JSON |
+| GET | `/tools/npmjs?package=axios` | Metadatos de un paquete de npm en JSON |
+| GET | `/search/yt?query=Node.js%20tutorial` | Hasta cinco resultados de YouTube en JSON |
 | GET | `/reacciones` | Categorías de reacciones con la cantidad de videos de cada una |
 | GET | `/reacciones/enojo` | Lista de enlaces directos para la categoría `enojo` |
 | GET | `/reacciones/enojo/aleatoria` | Enlace directo a un clip al azar de la categoría |
+| GET | `/sfw/interaction?inter=angry` | Archivo MP4 al azar de la categoría |
+| GET | `/sfw/interaction?inter=list` | JSON con los identificadores de interacciones admitidos |
 | GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/status` | Tiempo activo, estado por servicio y totales del catálogo |
@@ -31,7 +37,7 @@ Las descargas de audio y video admiten `HEAD` para consultar el tamaño y `Range
 
 ## Descargas de redes sociales
 
-Usá `/ig`, `/fb` o `/tt` con el enlace HTTPS a un video individual público que tengas permiso de descargar. Cada ruta responde con el archivo `video/mp4` en la misma solicitud. También podés ingresarlo en **Laboratorio → Multimedia** en el panel.
+Usá `/ig`, `/fb` o `/tt` con el enlace HTTPS a un video individual público que tengas permiso de descargar. Sus alias son `/dl/instagram`, `/dl/facebook` y `/dl/tiktok`. Cada ruta responde con el archivo `video/mp4` en la misma solicitud. También podés ingresarlo en **Laboratorio → Multimedia** en el panel.
 
 ```sh
 curl -fG 'https://yae-media-api.onrender.com/tt' \
@@ -56,7 +62,7 @@ El máximo es de 40 MiB por archivo y 30 minutos de duración. La descarga y pre
 
 ## Stickers Brat
 
-`text` admite hasta 160 caracteres y 20 palabras. El resultado es un archivo binario. Para el plugin de stickers de Yae también están disponibles `/canvas/brat` (WebP) y `/canvas/bratvideo` (MP4). FFmpeg y la fuente se instalan con el Dockerfile. La fuente incluye texto latino y acentos. La cobertura de emoji y otros alfabetos depende de la fuente instalada.
+`text` admite hasta 160 caracteres y 20 palabras. El resultado es un archivo binario. `/tools/brat` y `/canvas/brat` son alias de `/brat` y devuelven WebP. `/canvas/bratvideo` devuelve MP4. FFmpeg y la fuente se instalan con el Dockerfile. La fuente incluye texto latino y acentos. La cobertura de emoji y otros alfabetos depende de la fuente instalada.
 
 ```sh
 curl -f -G 'https://yae-media-api.onrender.com/bratv' \
@@ -67,11 +73,38 @@ El laboratorio de `/dashboard` prueba rutas de descargas, stickers, reacciones y
 
 `/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas, redes sociales y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
 
+## Mezcla de emojis
+
+`/tools/emojimix` recibe un emoji por campo en `emoji1` y `emoji2` y devuelve `image/png`. En el laboratorio está dentro de **Stickers** y podés cargar un ejemplo con 😺 y ✨.
+
+```sh
+curl -fG 'https://yae-media-api.onrender.com/tools/emojimix' \
+  --data-urlencode 'emoji1=😺' --data-urlencode 'emoji2=✨' -o emojimix.png
+```
+
+El PNG se compone con ilustraciones de [OpenMoji](https://openmoji.org/) 17.0.0. El arte y sus composiciones se comparten bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Consultas
+
+Las rutas de **Laboratorio → Consultas** responden con JSON y se pueden usar sin clave. Usá `URL.searchParams.set()` para enviar nombres que incluyan espacios o caracteres como `@` y `/` en los paquetes de npm.
+
+| Ruta | Parámetro principal | Alias |
+| --- | --- | --- |
+| `/tools/country` | `country` | `name`, `q` |
+| `/tools/npmjs` | `package` | `query`, `q` |
+| `/search/yt` | `query` | `q` |
+
+Países acepta nombres en español o códigos ISO y responde con la ficha del país. Los datos vienen de [World Countries](https://github.com/mledoze/countries), mantenido por Mohammed Le Doze y distribuido bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+npm devuelve los metadatos de la versión publicada como `latest` en el registro oficial. La búsqueda de YouTube devuelve `resultados` con hasta cinco objetos `{ id, title, duration, channel, url }`. `duration` se expresa en segundos o vale `null` cuando la fuente no la incluye.
+
 ## Reacciones
 
 El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. Los clips alojados por Yae se incluyen en el despliegue desde `reaction-clips/`. El dashboard muestra las categorías que tienen videos.
 
 `/reacciones` lista las categorías y `/reacciones/alegria` devuelve sus enlaces en `videos`. `/reacciones/alegria/aleatoria` devuelve `categoria`, `nombre` y un enlace en `video`. El alias `happy` también funciona en ambas rutas. El bot puede usar el enlace para enviar el archivo por WhatsApp. Cada consulta se resuelve con el catálogo guardado en el despliegue.
+
+Para bots que ya usan la ruta compatible, `/sfw/interaction?inter=angry` devuelve directamente un archivo `video/mp4` del catálogo local. `/sfw/interaction?inter=list` devuelve `{ "interacciones": [...] }` para consultar los valores admitidos.
 
 Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
 

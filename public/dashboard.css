@@ -370,6 +370,8 @@ section { scroll-margin-top: 5.8rem; }
 .route-header { margin-bottom: 1rem; }
 .route-heading { min-width: 0; align-items: baseline; }
 .route-heading code { overflow-wrap: anywhere; color: var(--accent); font-size: clamp(.84rem,1.55vw,1.18rem); font-weight: 700; }
+.parameter-fields { display: flex; gap: .7rem; }
+.parameter-fields > .parameter-field { flex: 1; min-width: 0; }
 .parameter-field label, .reaction-controls label { display: block; margin-bottom: .35rem; font-size: .86rem; font-weight: 700; }
 input, select {
   width: 100%;

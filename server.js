@@ -10,18 +10,35 @@ import { socialMediaKey } from './social-urls.js';
 
 import { loadCatalog } from './catalog.js';
 import { getBrat } from './brat.js';
+import { getEmojiMix } from './emoji-mix.js';
+import { getCountry, getNpmPackage } from './public-tools.js';
 import { reactionCatalog } from './reactions.js';
+import { searchYoutube } from './search-youtube.js';
 import { createStatus } from './status.js';
 
 const routes = new Map([
   ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
 ]);
-const socialRoutes = new Map([['/ig', 'instagram'], ['/fb', 'facebook'], ['/tt', 'tiktok']]);
+const socialRoutes = new Map([
+  ['/ig', 'instagram'], ['/dl/instagram', 'instagram'],
+  ['/fb', 'facebook'], ['/dl/facebook', 'facebook'],
+  ['/tt', 'tiktok'], ['/dl/tiktok', 'tiktok']
+]);
 const sessionRoutes = new Map([['/sesion/play', 'mp3'], ['/sesion/mp3', 'mp3'], ['/sesion/mp4', 'mp4']]);
+const jsonTools = new Map([
+  ['/tools/country', { params: ['country', 'name', 'q'], run: getCountry }],
+  ['/tools/npmjs', { params: ['package', 'query', 'q'], run: getNpmPackage }],
+  ['/search/yt', { params: ['query', 'q'], async run(value, signal) {
+    return { resultados: await searchYoutube(value, signal) };
+  } }]
+]);
 const types = { mp3: 'audio/mpeg', mp4: 'video/mp4' };
+const reactionFile = /^\/reacciones\/archivos\/([a-f0-9]{64}\.mp4)$/;
+const staticBrat = { format: 'static', type: 'image/webp', filename: 'brat.webp' };
 const stickerRoutes = new Map([
-  ['/brat', { format: 'static', type: 'image/webp', filename: 'brat.webp' }],
-  ['/canvas/brat', { format: 'static', type: 'image/webp', filename: 'brat.webp' }],
+  ['/brat', staticBrat],
+  ['/canvas/brat', staticBrat],
+  ['/tools/brat', staticBrat],
   ['/bratv', { format: 'animated', type: 'image/webp', filename: 'bratv.webp' }],
   ['/canvas/bratvideo', { format: 'mp4', type: 'video/mp4', filename: 'bratv.mp4' }]
 ]);
@@ -77,6 +94,49 @@ async function serveMediaFile(req, res, { path, size }, headers) {
   await pipeline(createReadStream(path, range ?? {}), res);
 }
 
+async function serveReactionFile(req, res, filename, cacheControl) {
+  const path = new URL('./reaction-clips/' + filename, import.meta.url);
+  const info = await lstat(path).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  });
+  if (!info?.isFile() || info.size === 0) {
+    throw new MediaError(404, 'reaction_clip_not_found', 'No existe ese video de reacción.');
+  }
+  if (res.destroyed) return;
+  return serveMediaFile(req, res, { path, size: info.size }, {
+    'Content-Type': 'video/mp4',
+    'Content-Disposition': 'inline; filename="' + filename + '"',
+    'Cache-Control': cacheControl
+  });
+}
+
+function singleParameter(searchParams, names) {
+  const values = names.flatMap(name => searchParams.getAll(name));
+  if (values.length !== 1 || !values[0].trim()) {
+    throw new MediaError(400, 'invalid_parameter', 'Pasá un solo valor en el parámetro ' + names[0] + '.');
+  }
+  return values[0];
+}
+
+async function serveJsonTool(req, res, tool, searchParams) {
+  const value = singleParameter(searchParams, tool.params);
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  res.once('close', disconnect);
+  try {
+    const payload = await tool.run(value, controller.signal);
+    if (res.destroyed) return;
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    return json(res, 200, payload);
+  } finally {
+    res.off('close', disconnect);
+  }
+}
+
 function preparationTiming(start, lease) {
   const elapsed = ['prepare;dur=' + (performance.now() - start).toFixed(1)];
   if (lease?.cache !== 'HIT') {
@@ -91,7 +151,7 @@ function preparationTiming(start, lease) {
 export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog, youtubeSession = null) {
   const status = createStatus(reactions);
   const server = createServer(async (req, res) => {
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider, X-Yae-Attribution');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     let lease;
     let prepareStarted;
@@ -114,25 +174,54 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         if (url.searchParams.get('format') !== 'json' && /(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
           return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
         }
-        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', ig: '/ig?url=URL', fb: '/fb?url=URL', tt: '/tt?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria', status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+        return json(res, 200, {
+          name: 'Yae Media API',
+          play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL',
+          ig: '/ig?url=URL', fb: '/fb?url=URL', tt: '/tt?url=URL',
+          brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO',
+          emojimix: '/tools/emojimix?emoji1=EMOJI&emoji2=EMOJI',
+          pais: '/tools/country?country=PAIS', npm: '/tools/npmjs?package=PAQUETE',
+          buscarYouTube: '/search/yt?query=TEXTO',
+          reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria',
+          interaccion: '/sfw/interaction?inter=TIPO',
+          status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API'
+        });
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
-      const reactionClip = /^\/reacciones\/archivos\/([a-f0-9]{64}\.mp4)$/.exec(url.pathname);
-      if (reactionClip) {
-        const filename = reactionClip[1];
-        const path = new URL('./reaction-clips/' + filename, import.meta.url);
-        const info = await lstat(path).catch(error => {
-          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
-          throw error;
-        });
-        if (!info?.isFile() || info.size === 0) throw new MediaError(404, 'reaction_clip_not_found', 'No existe ese video de reacción.');
+      const tool = jsonTools.get(url.pathname);
+      if (tool) return await serveJsonTool(req, res, tool, url.searchParams);
+      if (url.pathname === '/tools/emojimix') {
+        const { data, mime, hit } = await getEmojiMix(url.searchParams);
         if (res.destroyed) return;
-        return await serveMediaFile(req, res, { path, size: info.size }, {
-          'Content-Type': 'video/mp4',
-          'Content-Disposition': 'inline; filename="' + filename + '"',
-          'Cache-Control': 'public, max-age=31536000, immutable'
+        res.writeHead(200, {
+          'Content-Type': mime,
+          'Content-Length': data.length,
+          'Content-Disposition': 'inline; filename="emojimix.png"',
+          'Cache-Control': 'public, max-age=3600',
+          'X-Yae-Cache': hit ? 'HIT' : 'MISS',
+          'X-Yae-Attribution': 'OpenMoji; CC BY-SA 4.0'
         });
+        return res.end(req.method === 'HEAD' ? undefined : data);
+      }
+      const reactionClip = reactionFile.exec(url.pathname);
+      if (reactionClip) {
+        return await serveReactionFile(req, res, reactionClip[1], 'public, max-age=31536000, immutable');
+      }
+      if (url.pathname === '/sfw/interaction') {
+        const inter = singleParameter(url.searchParams, ['inter']).trim().toLowerCase();
+        if (inter === 'list') {
+          const interacciones = [...reactions.byId].filter(([, category]) => category.videos.length).map(([id]) => id);
+          return json(res, 200, { interacciones });
+        }
+        const category = reactions.byId.get(inter);
+        if (!category) throw new MediaError(404, 'category_not_found', 'No existe esa categoría de reacciones.');
+        if (!category.videos.length) throw new MediaError(404, 'empty_category', 'Esta categoría todavía no tiene videos.');
+        const target = new URL(category.videos[randomInt(category.videos.length)]);
+        const local = reactionFile.exec(target.pathname);
+        if (local) return await serveReactionFile(req, res, local[1], 'no-store');
+        res.writeHead(302, { Location: target.href, 'Cache-Control': 'no-store' });
+        return res.end();
       }
       const reaction = /^\/reacciones(?:\/(?<id>[a-z0-9-]+)(?:\/(?<selection>aleatoria))?)?\/?$/.exec(url.pathname);
       if (reaction) {

@@ -1,5 +1,9 @@
 *
 !package.json
+!package-lock.json
+!emoji-mix.js
+!public-tools.js
+!search-youtube.js
 !server.js
 !media.js
 !youtube-public.js
