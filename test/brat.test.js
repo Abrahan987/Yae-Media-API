@@ -51,7 +51,7 @@ test('dashboard y recursos, con índice JSON para clientes de la API', async () 
   const script = await request('/dashboard.js', { method: 'HEAD' });
   assert.match(script.headers['content-type'], /javascript/);
   assert.equal(script.body.length, 0);
-  for (const path of ['/yae-cover.webp', '/yae-detail.webp']) {
+  for (const path of ['/yae-cover.webp', '/yae-detail.webp', '/yae-miku-avatar.webp', '/yae-miku-portrait.webp']) {
     const art = await request(path);
     assert.equal(art.status, 200);
     assert.equal(art.headers['content-type'], 'image/webp');

@@ -71,6 +71,8 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
 
 El catálogo de `/dashboard` agrupa las rutas de YouTube, redes sociales, stickers, reacciones, herramientas y estado. Abrí cualquier ruta para probarla. El probador muestra el código HTTP, la latencia, los datos de origen y caché cuando la API los entrega, y el progreso de los archivos con tamaño conocido. Podés cancelar una solicitud, inspeccionar el JSON, previsualizar el archivo y copiar la URL.
 
+La cabecera sirve dos ilustraciones de la configuración del bot como archivos WebP. [Retrato original](https://raw.githubusercontent.com/IrokzDal/data/main/1789777142507.jpeg) · [Tarjeta original](https://raw.githubusercontent.com/IrokzDal/data/main/1789776770221.jpeg)
+
 `/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas, redes sociales y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
 
 ## Mezcla de emojis

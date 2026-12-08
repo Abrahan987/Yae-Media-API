@@ -48,9 +48,11 @@ const dashboardFiles = new Map([
   ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
   ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
   ['/yae-cover.webp', ['yae-cover.webp', 'image/webp']],
-  ['/yae-detail.webp', ['yae-detail.webp', 'image/webp']]
+  ['/yae-detail.webp', ['yae-detail.webp', 'image/webp']],
+  ['/yae-miku-avatar.webp', ['yae-miku-avatar.webp', 'image/webp']],
+  ['/yae-miku-portrait.webp', ['yae-miku-portrait.webp', 'image/webp']]
 ]);
-const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://raw.githubusercontent.com/IrokzDal/data/main/1789776770221.jpeg https://raw.githubusercontent.com/IrokzDal/data/main/1789777142507.jpeg; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const dashboardCsp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 async function serveDashboard(req, res, [filename, type]) {
   const data = await readFile(new URL('./public/' + filename, import.meta.url));

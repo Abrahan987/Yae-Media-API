@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f1ec">
+  <meta name="theme-color" content="#f7efed">
   <meta name="description" content="Catálogo de endpoints de Yae Media API. Prueba descargas, stickers, reacciones y herramientas.">
   <title>Yae Media API · Catálogo</title>
-  <link rel="stylesheet" href="/dashboard.css?v=4">
-  <script src="/dashboard.js?v=7" defer></script>
+  <link rel="stylesheet" href="/dashboard.css?v=5">
+  <script src="/dashboard.js?v=8" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al catálogo</a>
@@ -15,7 +15,7 @@
     <div class="shell header-inner">
       <a class="brand" href="/dashboard" aria-label="Yae Media API, catálogo">
         <span class="brand-mark" aria-hidden="true">Y</span>
-        <span>Yae <small>Media API</small></span>
+        <span>Yae Miku <small>Media API</small></span>
       </a>
       <nav class="navigation" aria-label="Navegación principal">
         <a href="#laboratorio">Catálogo</a>
@@ -39,17 +39,29 @@
   </header>
   <main id="main" class="shell">
     <section id="inicio" class="intro" aria-labelledby="page-title">
-      <div>
-        <h1 id="page-title">Catálogo de endpoints</h1>
-        <p>Abre una ruta para probarla y copiar la URL de tu solicitud.</p>
+      <div class="intro-copy">
+        <h1 id="page-title">Yae Miku <span>Media API</span></h1>
+        <div class="intro-credit">
+          <img src="/yae-miku-avatar.webp" alt="" width="160" height="122" decoding="async">
+          <p>Powered by <strong>ABRAHAN-M</strong></p>
+        </div>
       </div>
-      <a class="text-link index-link" href="/?format=json">Índice JSON <span aria-hidden="true">↗</span></a>
+      <div class="intro-art">
+        <img src="/yae-miku-portrait.webp" alt="Yae Miku entre cerezos en flor" width="869" height="1000" fetchpriority="high">
+      </div>
     </section>
 
-    <div id="laboratorio">
+    <section id="laboratorio" aria-labelledby="catalog-title">
+      <div class="catalog-heading">
+        <div>
+          <h2 id="catalog-title">Catálogo de endpoints</h2>
+          <p>Abre una ruta para probarla y copiar la URL de tu solicitud.</p>
+        </div>
+        <a class="text-link index-link" href="/?format=json">Índice JSON <span aria-hidden="true">↗</span></a>
+      </div>
       <div id="routes" class="catalog-grid" aria-label="Categorías de endpoints"></div>
       <noscript><p>Activa JavaScript para probar las rutas desde el panel. También puedes consultar el <a href="/?format=json">índice JSON</a>.</p></noscript>
-    </div>
+    </section>
 
     <details id="estado" class="system-panel">
       <summary>

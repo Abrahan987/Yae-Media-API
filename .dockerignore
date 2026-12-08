@@ -24,6 +24,8 @@
 !public/dashboard.js
 !public/yae-cover.webp
 !public/yae-detail.webp
+!public/yae-miku-avatar.webp
+!public/yae-miku-portrait.webp
 !tracks/
 !tracks/*.mp3
 !tracks/*.wav

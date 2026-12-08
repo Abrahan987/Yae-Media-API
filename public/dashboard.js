@@ -35,7 +35,7 @@ const endpoints = {
   health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout }
 };
 const themes = {
-  sakura: { label: 'Marfil', background: '#f4f1ec' },
+  sakura: { label: 'Marfil', background: '#f7efed' },
   night: { label: 'Noche', background: '#1a171d' },
   jade: { label: 'Jade', background: '#141e1b' }
 };
@@ -179,7 +179,7 @@ function renderRoutes() {
     icon.className = 'category-icon';
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = category.icon;
-    const title = document.createElement('h2');
+    const title = document.createElement('h3');
     title.id = 'category-' + group;
     title.textContent = category.title;
     section.setAttribute('aria-labelledby', title.id);
