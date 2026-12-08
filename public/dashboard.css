@@ -245,8 +245,7 @@ details[open] > summary .chevron { transform: translateY(3px) rotate(225deg); }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
-  border: 1px solid var(--rule);
-  background: var(--rule);
+  border: 1px solid transparent;
 }
 .category {
   display: flex;
@@ -254,6 +253,7 @@ details[open] > summary .chevron { transform: translateY(3px) rotate(225deg); }
   min-width: 0;
   padding: clamp(.8rem, 1.65vw, 1.5rem);
   background: var(--paper);
+  outline: 1px solid var(--rule);
 }
 .category-header {
   display: flex;

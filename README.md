@@ -25,6 +25,8 @@ API pública para bots. Pasale el enlace a un video de YouTube, Instagram, Faceb
 | GET | `/reacciones/enojo/aleatoria` | Enlace directo a un clip al azar de la categoría |
 | GET | `/sfw/interaction?inter=angry` | Archivo MP4 al azar de la categoría |
 | GET | `/sfw/interaction?inter=list` | JSON con los identificadores de interacciones admitidos |
+| GET | `/nsfw` | Categorías +18 y cantidad de imágenes configuradas |
+| GET | `/nsfw?categoria=tts` | Enlace aleatorio de la categoría en JSON |
 | GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/status` | Tiempo activo, estado por servicio y totales del catálogo |
@@ -109,6 +111,16 @@ El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. 
 `/sfw/interaction?inter=angry` devuelve directamente un MP4 elegido al azar de la categoría. Acepta nombres como `alegría` o `chocar los cinco`, además de los alias existentes. El panel usa esta misma ruta con un campo para escribir la acción. `/sfw/interaction?inter=list` devuelve `{ "interacciones": [...] }` para consultar los identificadores.
 
 Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
+
+## Imágenes +18
+
+`/nsfw` lista las categorías `tts`, `coreanas` y `girls`. Con `?categoria=tts` devuelve un objeto con `categoria`, `imagen` y el `credito` si está configurado. Las categorías vacías devuelven HTTP 404 con el código `nsfw_empty`.
+
+Para cargar imágenes, configura `NSFW_CATALOG_JSON` en Render con un objeto JSON. Cada categoría acepta URLs HTTPS directas o entradas con crédito. Usá enlaces públicos destinados a redistribución y material propio o autorizado. El bot puede incluir el crédito al reenviar la imagen.
+
+```json
+{"tts":[{"imagen":"https://imagenes.example/archivo.webp","credito":"Autor · licencia"}],"coreanas":[],"girls":[]}
+```
 
 ## Descargas de YouTube
 

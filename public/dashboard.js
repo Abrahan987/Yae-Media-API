@@ -14,7 +14,8 @@ const categories = {
   stickers: { title: 'Stickers', icon: '✳︎' },
   reactions: { title: 'Reacciones', icon: '↻' },
   tools: { title: 'Herramientas', icon: '⊞' },
-  service: { title: 'Estado', icon: '≋' }
+  service: { title: 'Estado', icon: '≋' },
+  nsfw: { title: 'NSFW · +18', icon: '◇' }
 };
 const endpoints = {
   play: { title: 'Buscar audio', group: 'media', path: '/play', param: 'q', label: 'Canción, enlace o ID', sample: 'Yae Prueba', help: 'Busca por título en el catálogo de Yae o en YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
@@ -32,7 +33,8 @@ const endpoints = {
   npmjs: { title: 'Paquete de npm', group: 'tools', path: '/tools/npmjs', param: 'package', label: 'Nombre del paquete', sample: 'axios', help: 'Devuelve los metadatos de un paquete del registro npm.', limit: 214, timeout: jsonTimeout },
   searchYoutube: { title: 'Buscar en YouTube', group: 'media', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 200, timeout: jsonTimeout },
   status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
-  health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout }
+  health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout },
+  nsfw: { title: 'Imágenes por categoría', group: 'nsfw', path: '/nsfw', param: 'categoria', optionalParam: true, label: 'Categoría (opcional)', sample: 'tts', placeholder: 'Ej. tts, coreanas o girls', help: 'Deja el campo vacío para ver las categorías. Escribe una para pedir un enlace aleatorio de su catálogo.', limit: 32, timeout: jsonTimeout }
 };
 const themes = {
   sakura: { label: 'Marfil', background: '#f7efed' },
@@ -220,10 +222,8 @@ function renderRoutes() {
 
 function requestUrl(endpoint, value, secondaryValue) {
   const url = new URL(endpoint.path, location.origin);
-  if (endpoint.param) {
-    if (!value) throw new Error('Escribí un valor para enviar la solicitud.');
-    url.searchParams.set(endpoint.param, value);
-  }
+  if (endpoint.param && !value && !endpoint.optionalParam) throw new Error('Escribí un valor para enviar la solicitud.');
+  if (endpoint.param && value) url.searchParams.set(endpoint.param, value);
   if (endpoint.secondaryParam) {
     if (!secondaryValue) throw new Error('Escribí el segundo emoji.');
     url.searchParams.set(endpoint.secondaryParam, secondaryValue);
@@ -413,7 +413,8 @@ byId('copy-request').addEventListener('click', async () => {
   const route = selected;
   try {
     const endpoint = endpoints[route];
-    const url = requestUrl(endpoint, input.value.trim() || endpoint.sample || '',
+    const value = input.value.trim() || (endpoint.optionalParam ? '' : endpoint.sample ?? '');
+    const url = requestUrl(endpoint, value,
       secondaryInput.value.trim() || endpoint.secondarySample || '');
     await navigator.clipboard.writeText(url.href);
     if (selected === route) feedback.textContent = 'URL copiada.';

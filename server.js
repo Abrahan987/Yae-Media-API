@@ -13,6 +13,7 @@ import { getBrat } from './brat.js';
 import { getEmojiMix } from './emoji-mix.js';
 import { getCountry, getNpmPackage } from './public-tools.js';
 import { findReactionAction, reactionCatalog } from './reactions.js';
+import { loadNsfwCatalog, nsfwCategoryId } from './nsfw.js';
 import { searchYoutube } from './search-youtube.js';
 import { createStatus } from './status.js';
 
@@ -150,7 +151,8 @@ function preparationTiming(start, lease) {
   return elapsed.join(', ');
 }
 
-export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog, youtubeSession = null) {
+export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), reactions = reactionCatalog,
+  youtubeSession = null, nsfwCatalog = loadNsfwCatalog()) {
   const status = createStatus(reactions);
   const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Disposition, Content-Range, Accept-Ranges, Retry-After, Server-Timing, X-Yae-Cache, X-Yae-Provider, X-Yae-Attribution');
@@ -186,11 +188,26 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
           buscarYouTube: '/search/yt?query=TEXTO',
           reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria',
           interaccion: '/sfw/interaction?inter=TIPO',
+          nsfw: '/nsfw', imagenNsfw: '/nsfw?categoria=TIPO',
           status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API'
         });
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
+      if (url.pathname === '/nsfw') {
+        if (!url.searchParams.has('categoria')) {
+          const categorias = [...nsfwCatalog.values()].map(({ id, nombre, imagenes }) =>
+            ({ id, nombre, total: imagenes.length }));
+          return json(res, 200, { categorias });
+        }
+        const id = nsfwCategoryId(singleParameter(url.searchParams, ['categoria']));
+        const category = nsfwCatalog.get(id);
+        if (!category) throw new MediaError(404, 'nsfw_category', 'Esa categoría +18 no existe.');
+        if (!category.imagenes.length) {
+          throw new MediaError(404, 'nsfw_empty', 'Esa categoría todavía no tiene imágenes configuradas.');
+        }
+        return json(res, 200, { categoria: id, ...category.imagenes[randomInt(category.imagenes.length)] });
+      }
       const tool = jsonTools.get(url.pathname);
       if (tool) return await serveJsonTool(req, res, tool, url.searchParams);
       if (url.pathname === '/tools/emojimix') {
