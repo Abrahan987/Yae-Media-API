@@ -2,6 +2,7 @@
 !package.json
 !server.js
 !media.js
+!youtube-public.js
 !youtube-session.js
 !status.js
 !savetube.js

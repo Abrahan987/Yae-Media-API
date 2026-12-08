@@ -12,6 +12,7 @@ import { resolveSaveTube, SAVETUBE_AUDIO_LIMIT, SAVETUBE_VIDEO_LIMIT } from './s
 import { isPrexzyFile, resolvePrexzy } from './prexzy.js';
 import { isJereFile, resolveJere } from './jere.js';
 import { createProviderRouter } from './provider-routing.js';
+import { downloadPublicYoutube } from './youtube-public.js';
 
 export const tracksDirectory = fileURLToPath(new URL('./tracks/', import.meta.url));
 
@@ -395,6 +396,15 @@ async function downloadProvider(source, {id, format, directory, output, signal, 
   }
 }
 
+async function validateProviderMedia(path, format, signal) {
+  const tracks = await inspectTracks(path, signal);
+  const audio = tracks.find(track => track.codec_type === 'audio');
+  const video = tracks.find(track => track.codec_type === 'video');
+  if (format === 'mp3' ? audio?.codec_name !== 'mp3' : audio?.codec_name !== 'aac' || video?.codec_name !== 'h264') {
+    throw new MediaError(502, 'provider_invalid_media', 'El proveedor no entregó un archivo compatible con Yae.');
+  }
+}
+
 const routeDownload = createProviderRouter(Object.values(sources).map(source => ({
   name: source.name,
   formats: source.formats,
@@ -405,15 +415,49 @@ const routeDownload = createProviderRouter(Object.values(sources).map(source => 
   hedgeAfterMs: 8_000,
   maxAttempts: 3,
   makeError: (status, code, message) => new MediaError(status, code, message),
-  async validate(path, format, signal) {
-    const tracks = await inspectTracks(path, signal);
-    const audio = tracks.find(track => track.codec_type === 'audio');
-    const video = tracks.find(track => track.codec_type === 'video');
-    if (format === 'mp3' ? audio?.codec_name !== 'mp3' : audio?.codec_name !== 'aac' || video?.codec_name !== 'h264') {
-      throw new MediaError(502, 'provider_invalid_media', 'El proveedor no entregó un archivo compatible con Yae.');
-    }
-  }
+  validate: validateProviderMedia
 });
+
+const providerFileFailure = /^(savetube|prexzy|jere)_(download|file_unavailable|incomplete|upstream)$/;
+const providerTimeout = /^(savetube|prexzy|jere)_(timeout|transfer_idle|transfer_timeout)$/;
+
+export function withAnonymousYoutubeFallback(primary, fallback = downloadPublicYoutube) {
+  let cooldownUntil = 0;
+  return async function downloadYoutube(id, format, directory, signal, timings) {
+    try {
+      return await primary(id, format, directory, signal, timings);
+    } catch (error) {
+      signal.throwIfAborted();
+      const failedTransfer = error.status === 502 && providerFileFailure.test(error.code);
+      const timedOut = error.status === 504 && providerTimeout.test(error.code);
+      if (!failedTransfer && !timedOut) throw error;
+    }
+    const retry = Math.ceil((cooldownUntil - Date.now()) / 1000);
+    if (retry > 0) {
+      const error = new MediaError(429, 'ytdlp_rate_limit', 'YouTube limitó temporalmente las descargas directas.');
+      error.retryAfter = retry;
+      throw error;
+    }
+    const output = join(directory, 'media.' + format);
+    try {
+      await fallback({ id, format, directory, output, signal, timings });
+      await validateProviderMedia(output, format, signal);
+    } catch (cause) {
+      signal.throwIfAborted();
+      if (cause instanceof MediaError || !Number.isInteger(cause.status)) throw cause;
+      const error = new MediaError(cause.status, cause.code, cause.message);
+      if (cause.status === 429 && Number.isSafeInteger(cause.retryAfter) && cause.retryAfter > 0) {
+        error.retryAfter = cause.retryAfter;
+        cooldownUntil = Date.now() + cause.retryAfter * 1000;
+      }
+      throw error;
+    }
+    timings.provider = 'yt-dlp';
+    return output;
+  };
+}
+
+const downloadYoutube = withAnonymousYoutubeFallback(routeDownload);
 
 export async function download(id, format, directory, signal, timings = {}) {
   let path = join(directory, 'media.' + format);
@@ -434,7 +478,7 @@ export async function download(id, format, directory, signal, timings = {}) {
       await downloadProvider(sources[provider], { id: video, format, directory, output: path, signal, timings });
       timings.provider = provider;
     } else {
-      path = await routeDownload(video, format, directory, signal, timings);
+      path = await downloadYoutube(video, format, directory, signal, timings);
     }
   } else {
     throw new MediaError(400, 'invalid_url', 'No se reconoció el origen del archivo.');
