@@ -9,7 +9,8 @@ export function createStatus({ categorias }) {
       rutas: ['/reacciones', '/reacciones/:id', '/reacciones/:id/aleatoria']
     },
     stickers: { estado: 'sin_verificar', rutas: ['/brat', '/bratv'] },
-    descargas: { estado: 'sin_verificar', rutas: ['/play', '/mp3', '/mp4'] }
+    descargas: { estado: 'sin_verificar', rutas: ['/play', '/mp3', '/mp4'] },
+    redes: { estado: 'sin_verificar', rutas: ['/ig', '/fb', '/tt'] }
   };
 
   return () => ({

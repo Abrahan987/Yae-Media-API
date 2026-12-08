@@ -1,6 +1,6 @@
 # Yae Media API
 
-API pública para bots. Pasale un enlace de YouTube o un enlace directo a un archivo público compatible y recibís el archivo listo para enviar. Para YouTube, Yae usa SaveTube y Prexzy. Las rutas se pueden usar sin cuenta ni clave.
+API pública para bots. Pasale el enlace a un video de YouTube, Instagram, Facebook o TikTok, o a un archivo público compatible, y recibís el archivo listo para enviar. Las rutas públicas se pueden usar sin cuenta ni clave.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Abrahan987/Yae-Media-API)
 
@@ -11,6 +11,9 @@ API pública para bots. Pasale un enlace de YouTube o un enlace directo a un arc
 | GET | `/play?q=NOMBRE` | Busca por canción y artista, entrega MP3 directamente |
 | GET | `/mp3?url=ENLACE` | MP3 de 128 kbps, `audio/mpeg` |
 | GET | `/mp4?url=ENLACE` | Video MP4 con audio, H.264/AAC hasta 720p, `video/mp4` |
+| GET | `/ig?url=ENLACE` | Video público de Instagram en MP4 |
+| GET | `/fb?url=ENLACE` | Video público de Facebook en MP4 |
+| GET | `/tt?url=ENLACE` | Video público de TikTok en MP4 sin marca de agua identificada |
 | GET | `/brat?text=TEXTO` | Sticker WebP estático de 512 × 512 |
 | GET | `/bratv?text=TEXTO` | Sticker WebP animado de 512 × 512 |
 | GET | `/reacciones` | Categorías de reacciones con la cantidad de videos de cada una |
@@ -26,6 +29,31 @@ También podés usar `/dl/ytmp3` y `/dl/ytmp4`. Se aceptan IDs y enlaces a video
 
 Las descargas de audio y video admiten `HEAD` para consultar el tamaño y `Range` para reanudar una descarga.
 
+## Descargas de redes sociales
+
+Usá `/ig`, `/fb` o `/tt` con el enlace HTTPS a un video individual público que tengas permiso de descargar. Cada ruta responde con el archivo `video/mp4` en la misma solicitud. También podés ingresarlo en **Laboratorio → Multimedia** en el panel.
+
+```sh
+curl -fG 'https://yae-media-api.onrender.com/tt' \
+  --data-urlencode 'url=ENLACE_PUBLICO_DE_TIKTOK' -o tiktok.mp4
+```
+
+Instagram y Facebook usan la versión pública disponible. En TikTok se busca una variante sin marca de agua identificada por el extractor. Una marca incrustada en la versión original puede seguir visible.
+
+El máximo es de 40 MiB por archivo y 30 minutos de duración. La descarga y preparación con yt-dlp tienen un plazo de 65 segundos dentro del límite general de 110 segundos. Si la plataforma restringe un video o aplica un límite, la API responde con JSON y un código HTTP en lugar de un MP4.
+
+| HTTP | Error | Significado |
+| --- | --- | --- |
+| 400 | `invalid_social_url` | El enlace no pertenece a la plataforma de la ruta o no identifica un video compatible |
+| 403 | `social_access` | La plataforma exige acceso o verificación |
+| 404 | `social_not_found` | La publicación ya no está disponible |
+| 413 | `social_too_large` | El archivo supera 40 MiB |
+| 422 | `social_link_unresolved` | El enlace compartido requiere el enlace directo al video |
+| 422 | `social_unavailable` | La plataforma no entregó un video compatible |
+| 422 | `tiktok_clean_unavailable` | TikTok no ofreció una variante elegible |
+| 429 | `social_rate_limited` | Alcanzó el límite del origen. Respetá `Retry-After` |
+| 504 | `social_timeout` | Se agotó el tiempo de preparación en el origen |
+
 ## Stickers Brat
 
 `text` admite hasta 160 caracteres y 20 palabras. El resultado es un archivo binario. Para el plugin de stickers de Yae también están disponibles `/canvas/brat` (WebP) y `/canvas/bratvideo` (MP4). FFmpeg y la fuente se instalan con el Dockerfile. La fuente incluye texto latino y acentos. La cobertura de emoji y otros alfabetos depende de la fuente instalada.
@@ -37,7 +65,7 @@ curl -f -G 'https://yae-media-api.onrender.com/bratv' \
 
 El laboratorio de `/dashboard` prueba rutas de descargas, stickers, reacciones y estado. Muestra el código HTTP, la latencia, los datos de origen y caché cuando la API los entrega, y el progreso de los archivos con tamaño conocido. Podés cancelar una solicitud, inspeccionar el JSON, previsualizar el archivo y copiar la URL. El panel usa el banner y el icono de la [configuración de Yae Miku](https://github.com/Abrahan987/Yae-Miku-Bot/blob/90b79fbc1f396d1bc0d47e566556eebd70d195f8/config.ts).
 
-`/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
+`/status` mide la disponibilidad local y reporta el estado del catálogo. Descargas externas, redes sociales y stickers figuran como `sin_verificar` en ese informe. Podés probar sus respuestas en el laboratorio. `/health` sigue disponible para los chequeos de Render.
 
 ## Reacciones
 

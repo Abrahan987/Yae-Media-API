@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { mediaStore, MediaError, videoId, publicMediaUrl, fileLabel } from './media.js';
 import { createYoutubeSession, youtubeSessionSource } from './youtube-session.js';
+import { socialMediaKey } from './social-urls.js';
 
 import { loadCatalog } from './catalog.js';
 import { getBrat } from './brat.js';
@@ -15,6 +16,7 @@ import { createStatus } from './status.js';
 const routes = new Map([
   ['/play', 'mp3'], ['/mp3', 'mp3'], ['/mp4', 'mp4'], ['/dl/ytmp3', 'mp3'], ['/dl/ytmp4', 'mp4']
 ]);
+const socialRoutes = new Map([['/ig', 'instagram'], ['/fb', 'facebook'], ['/tt', 'tiktok']]);
 const sessionRoutes = new Map([['/sesion/play', 'mp3'], ['/sesion/mp3', 'mp3'], ['/sesion/mp4', 'mp4']]);
 const types = { mp3: 'audio/mpeg', mp4: 'video/mp4' };
 const stickerRoutes = new Map([
@@ -112,7 +114,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         if (url.searchParams.get('format') !== 'json' && /(?:^|,)\s*text\/html(?:\s*[,;]|$)/i.test(req.headers.accept || '')) {
           return await serveDashboard(req, res, dashboardFiles.get('/dashboard'));
         }
-        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria', status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
+        return json(res, 200, { name: 'Yae Media API', play: '/play?q=NOMBRE', mp3: '/mp3?url=URL', mp4: '/mp4?url=URL', ig: '/ig?url=URL', fb: '/fb?url=URL', tt: '/tt?url=URL', brat: '/brat?text=TEXTO', bratv: '/bratv?text=TEXTO', reacciones: '/reacciones', reaccionAleatoria: '/reacciones/:id/aleatoria', status: '/status', dashboard: '/dashboard', docs: 'https://github.com/Abrahan987/Yae-Media-API' });
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
@@ -159,7 +161,8 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         });
         return res.end(req.method === 'HEAD' ? undefined : data);
       }
-      const format = sessionFormat ?? routes.get(url.pathname);
+      const social = socialRoutes.get(url.pathname);
+      const format = sessionFormat ?? (social ? 'mp4' : routes.get(url.pathname));
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
       let id;
       let media = store;
@@ -174,6 +177,10 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         const isSearch = url.pathname === '/sesion/play';
         id = youtubeSessionSource(url.searchParams.get(isSearch ? 'q' : 'url'), isSearch);
         media = youtubeSession.store;
+      } else if (social) {
+        const inputs = url.searchParams.getAll('url');
+        id = inputs.length === 1 ? socialMediaKey(social, inputs[0]) : null;
+        if (!id) throw new MediaError(400, 'invalid_social_url', 'Pasá el enlace público a un video de la plataforma indicada.');
       } else {
         const input = url.searchParams.get('url');
         id = url.pathname === '/play' ? resolvePlay(url.searchParams.get('q')) : (videoId(input) ?? publicMediaUrl(input));

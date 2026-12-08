@@ -13,6 +13,8 @@ import { isPrexzyFile, resolvePrexzy } from './prexzy.js';
 import { isJereFile, resolveJere } from './jere.js';
 import { createProviderRouter } from './provider-routing.js';
 import { downloadPublicYoutube } from './youtube-public.js';
+import { downloadSocialVideo } from './social-download.js';
+import { parseSocialVideo, resolveSocialVideo } from './social-urls.js';
 
 export const tracksDirectory = fileURLToPath(new URL('./tracks/', import.meta.url));
 
@@ -22,6 +24,15 @@ export class MediaError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+function asMediaError(cause) {
+  if (cause instanceof MediaError || !Number.isInteger(cause?.status)) return cause;
+  const error = new MediaError(cause.status, cause.code, cause.message);
+  if (cause.status === 429 && Number.isSafeInteger(cause.retryAfter) && cause.retryAfter > 0) {
+    error.retryAfter = cause.retryAfter;
+  }
+  return error;
 }
 
 const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
@@ -444,11 +455,9 @@ export function withAnonymousYoutubeFallback(primary, fallback = downloadPublicY
       await validateProviderMedia(output, format, signal);
     } catch (cause) {
       signal.throwIfAborted();
-      if (cause instanceof MediaError || !Number.isInteger(cause.status)) throw cause;
-      const error = new MediaError(cause.status, cause.code, cause.message);
-      if (cause.status === 429 && Number.isSafeInteger(cause.retryAfter) && cause.retryAfter > 0) {
-        error.retryAfter = cause.retryAfter;
-        cooldownUntil = Date.now() + cause.retryAfter * 1000;
+      const error = asMediaError(cause);
+      if (error?.status === 429 && Number.isSafeInteger(error.retryAfter) && error.retryAfter > 0) {
+        cooldownUntil = Date.now() + error.retryAfter * 1000;
       }
       throw error;
     }
@@ -458,6 +467,24 @@ export function withAnonymousYoutubeFallback(primary, fallback = downloadPublicY
 }
 
 const downloadYoutube = withAnonymousYoutubeFallback(routeDownload);
+
+async function downloadSocial(id, format, directory, output, signal, timings) {
+  const [, platform, input] = /^social:(instagram|facebook|tiktok):(.+)$/.exec(id) ?? [];
+  const link = parseSocialVideo(platform, input);
+  if (!link || format !== 'mp4') {
+    throw new MediaError(400, 'invalid_social_url', 'Pasá el enlace público a un video de la plataforma indicada.');
+  }
+  try {
+    const started = performance.now();
+    const url = await resolveSocialVideo(platform, link, signal);
+    if (link.short) timings.resolve = performance.now() - started;
+    await downloadSocialVideo({ platform, url, directory, output, signal, timings });
+    timings.provider = platform;
+  } catch (cause) {
+    signal.throwIfAborted();
+    throw asMediaError(cause);
+  }
+}
 
 export async function download(id, format, directory, signal, timings = {}) {
   let path = join(directory, 'media.' + format);
@@ -469,6 +496,8 @@ export async function download(id, format, directory, signal, timings = {}) {
     else await exec('ffmpeg', ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file', '-f', 'wav',
       '-i', input, '-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', path],
       { signal, killSignal: 'SIGKILL' });
+  } else if (id.startsWith('social:')) {
+    await downloadSocial(id, format, directory, path, signal, timings);
   } else if (id.startsWith('https:')) {
     await convertPublicFile(id, format, directory, signal);
   } else if (validId.test(id) || id.startsWith('search:')) {

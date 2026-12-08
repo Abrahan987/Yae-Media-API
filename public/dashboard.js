@@ -1,7 +1,9 @@
 'use strict';
 
 const demoVideo = 'https://youtu.be/HOfdboHvshg';
-const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API'], ['yt-dlp', 'yt-dlp'], ['local', 'Catálogo local'], ['direct', 'Archivo directo']]);
+const providerNames = new Map([['savetube', 'SaveTube'], ['prexzy', 'Prexzy'], ['jere', 'Jere-API'],
+  ['yt-dlp', 'yt-dlp'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'],
+  ['local', 'Catálogo local'], ['direct', 'Archivo directo']]);
 const transferIdleTimeout = 30_000;
 const mediaTimeout = 180_000;
 const stickerTimeout = 85_000;
@@ -11,6 +13,9 @@ const endpoints = {
   play: { title: 'Buscar audio', group: 'media', path: '/play', param: 'q', label: 'Canción, enlace o ID', sample: 'Yae Prueba', help: 'Busca por título en el catálogo de Yae o en YouTube.', limit: 200, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
   mp3: { title: 'Convertir a MP3', group: 'media', path: '/mp3', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve el audio del enlace en MP3.', limit: 500, file: 'yae.mp3', mime: 'audio/mpeg', timeout: mediaTimeout },
   mp4: { title: 'Descargar MP4', group: 'media', path: '/mp4', param: 'url', label: 'Enlace o ID del video', sample: demoVideo, help: 'Devuelve un MP4 con pista de sonido.', limit: 500, file: 'yae.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  ig: { title: 'Video de Instagram', group: 'media', path: '/ig', param: 'url', label: 'Enlace al video de Instagram', placeholder: 'https://www.instagram.com/reel/…', help: 'Descarga en MP4 un video público de Instagram.', limit: 500, file: 'instagram.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  fb: { title: 'Video de Facebook', group: 'media', path: '/fb', param: 'url', label: 'Enlace al video de Facebook', placeholder: 'https://www.facebook.com/reel/…', help: 'Descarga en MP4 un video público de Facebook.', limit: 500, file: 'facebook.mp4', mime: 'video/mp4', timeout: mediaTimeout },
+  tt: { title: 'Video de TikTok', group: 'media', path: '/tt', param: 'url', label: 'Enlace al video de TikTok', placeholder: 'https://www.tiktok.com/@usuario/video/…', help: 'Busca una versión pública en MP4 sin marca de agua identificada.', limit: 500, file: 'tiktok.mp4', mime: 'video/mp4', timeout: mediaTimeout },
   brat: { title: 'Sticker Brat', group: 'stickers', path: '/brat', param: 'text', label: 'Texto del sticker', sample: 'hola Yae', help: 'WebP estático de 512 × 512. Hasta 160 caracteres y 20 palabras.', limit: 160, file: 'brat.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratv: { title: 'Sticker BratV', group: 'stickers', path: '/bratv', param: 'text', label: 'Texto del sticker animado', sample: 'hola soy Yae', help: 'WebP animado en el que aparecen las palabras una a una.', limit: 160, file: 'bratv.webp', mime: 'image/webp', timeout: stickerTimeout },
   bratvideo: { title: 'Brat animado en video', group: 'stickers', path: '/canvas/bratvideo', param: 'text', label: 'Texto de la animación', sample: 'hola soy Yae', help: 'Devuelve la animación Brat en formato MP4.', limit: 160, file: 'bratv.mp4', mime: 'video/mp4', timeout: stickerTimeout },
@@ -130,7 +135,8 @@ function selectRoute(key) {
   if (!Object.hasOwn(endpoints, key)) return;
   const endpoint = endpoints[key];
   const previous = endpoints[selected];
-  const sameParameter = endpoint.param === previous.param && endpoint.segment === previous.segment;
+  const sameParameter = endpoint.param === previous.param && endpoint.segment === previous.segment &&
+    endpoint.placeholder === previous.placeholder;
   selected = key;
   resetRequest();
   for (const button of routes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.route === key));
@@ -141,7 +147,7 @@ function selectRoute(key) {
   byId('copy-feedback').textContent = '';
   exampleButton.hidden = !endpoint.sample;
   if (!sameParameter) input.value = '';
-  input.placeholder = endpoint.param === 'url' ? 'https://youtu.be/…' : (endpoint.sample ?? '');
+  input.placeholder = endpoint.placeholder ?? (endpoint.param === 'url' ? 'https://youtu.be/…' : (endpoint.sample ?? ''));
   input.inputMode = endpoint.param === 'url' ? 'url' : 'text';
   input.maxLength = endpoint.limit ?? 0;
 }
@@ -456,7 +462,7 @@ function setHealth(state, label) {
 }
 
 function renderServiceStatus(services) {
-  const names = { api: 'API HTTP', reacciones: 'Reacciones', stickers: 'Stickers', descargas: 'Descargas externas' };
+  const names = { api: 'API HTTP', reacciones: 'Reacciones', stickers: 'Stickers', descargas: 'Descargas externas', redes: 'Redes sociales' };
   const labels = { operativo: 'Operativo', sin_contenido: 'Sin contenido', sin_verificar: 'Sin comprobación activa' };
   const rows = Object.entries(services).map(([key, service]) => {
     const row = document.createElement('div');
