@@ -7,10 +7,18 @@ import { mediaStore, MediaError } from '../media.js';
 import { loadNsfwCatalog } from '../nsfw.js';
 import { makeServer } from '../server.js';
 
-test('lista las categorías +18 y devuelve un enlace autorizado de la categoría solicitada', async t => {
-  const licensed = { imagen: 'https://example.com/licensed.webp', credito: 'Colección de prueba' };
+test('lista las categorías +18 y devuelve los bytes de la imagen de la categoría solicitada', async t => {
+  const licensed = { imagen: 'https://files.catbox.moe/licensed.jpg', credito: 'Colección de prueba' };
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const request = globalThis.fetch.bind(globalThis);
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    if (new URL(input).hostname === 'files.catbox.moe') {
+      return new Response(image, { headers: { 'content-type': 'image/jpeg', 'content-length': String(image.length) } });
+    }
+    return request(input, options);
+  });
   const catalog = loadNsfwCatalog(JSON.stringify({
-    tts: [licensed.imagen, 'http://example.com/insecure.webp', 'https://user:pass@example.com/private.webp', licensed],
+    tts: [licensed.imagen, 'http://files.catbox.moe/insecure.jpg', 'https://user:pass@files.catbox.moe/private.jpg', licensed],
     coreanas: [],
     girls: []
   }));
@@ -34,7 +42,9 @@ test('lista las categorías +18 y devuelve un enlace autorizado de la categoría
   for (const category of ['tts', 'TETAS', 'boobs']) {
     const response = await fetch(base + '/nsfw?categoria=' + category);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { categoria: 'tts', ...licensed });
+    assert.equal(response.headers.get('content-type'), 'image/jpeg');
+    assert.equal(response.headers.get('content-disposition'), 'inline; filename="yae-tts.jpg"');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), image);
   }
 
   for (const [query, status, error] of [
@@ -94,3 +104,4 @@ test('descarga el video configurado con la lógica de /tt y devuelve el MP4 o su
   assert.equal(error.status, 422);
   assert.equal((await error.json()).error, 'tiktok_clean_unavailable');
 });
+
