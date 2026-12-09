@@ -83,14 +83,14 @@ function byteRange(header, size) {
   throw new MediaError(416, 'invalid_range', 'El rango solicitado está fuera del archivo.');
 }
 
-async function serveMediaFile(req, res, { path, size }, headers) {
+async function serveMediaFile(req, res, { path, size }, headers, allowRanges = true) {
   let range;
-  try { range = byteRange(req.headers.range, size); }
+  try { range = byteRange(allowRanges ? req.headers.range : undefined, size); }
   catch (error) { res.setHeader('Content-Range', 'bytes */' + size); throw error; }
   if (range) res.setHeader('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
   res.writeHead(range ? 206 : 200, {
     ...headers,
-    'Accept-Ranges': 'bytes',
+    'Accept-Ranges': allowRanges ? 'bytes' : 'none',
     'Content-Length': range ? range.end - range.start + 1 : size
   });
   if (req.method === 'HEAD') return res.end();
@@ -194,19 +194,24 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
       }
       const dashboard = dashboardFiles.get(url.pathname);
       if (dashboard) return await serveDashboard(req, res, dashboard);
+      let catalogVideo;
       if (url.pathname === '/nsfw') {
         if (!url.searchParams.has('categoria')) {
-          const categorias = [...nsfwCatalog.values()].map(({ id, nombre, imagenes }) =>
-            ({ id, nombre, total: imagenes.length }));
+          const categorias = [...nsfwCatalog.values()].map(({ id, nombre, imagenes, tiktoks }) =>
+            ({ id, nombre, total: (tiktoks ?? imagenes).length, ...(tiktoks && { tipo: 'video' }) }));
           return json(res, 200, { categorias });
         }
         const id = nsfwCategoryId(singleParameter(url.searchParams, ['categoria']));
         const category = nsfwCatalog.get(id);
         if (!category) throw new MediaError(404, 'nsfw_category', 'Esa categoría +18 no existe.');
-        if (!category.imagenes.length) {
-          throw new MediaError(404, 'nsfw_empty', 'Esa categoría todavía no tiene imágenes configuradas.');
+        const entries = category.tiktoks ?? category.imagenes;
+        if (!entries.length) {
+          const unavailable = category.tiktoks ? 'videos configurados' : 'imágenes configuradas';
+          throw new MediaError(404, 'nsfw_empty', 'Esa categoría todavía no tiene ' + unavailable + '.');
         }
-        return json(res, 200, { categoria: id, ...category.imagenes[randomInt(category.imagenes.length)] });
+        const entry = entries[randomInt(entries.length)];
+        if (!category.tiktoks) return json(res, 200, { categoria: id, ...entry });
+        catalogVideo = entry.url;
       }
       const tool = jsonTools.get(url.pathname);
       if (tool) return await serveJsonTool(req, res, tool, url.searchParams);
@@ -269,7 +274,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         });
         return res.end(req.method === 'HEAD' ? undefined : data);
       }
-      const social = socialRoutes.get(url.pathname);
+      const social = catalogVideo ? 'tiktok' : socialRoutes.get(url.pathname);
       const format = sessionFormat ?? (social ? 'mp4' : routes.get(url.pathname));
       if (!format) throw new MediaError(404, 'not_found', 'Ruta desconocida.');
       let id;
@@ -286,7 +291,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
         id = youtubeSessionSource(url.searchParams.get(isSearch ? 'q' : 'url'), isSearch);
         media = youtubeSession.store;
       } else if (social) {
-        const inputs = url.searchParams.getAll('url');
+        const inputs = catalogVideo ? [catalogVideo] : url.searchParams.getAll('url');
         id = inputs.length === 1 ? socialMediaKey(social, inputs[0]) : null;
         if (!id) throw new MediaError(400, 'invalid_social_url', 'Pasá el enlace público a un video de la plataforma indicada.');
       } else {
@@ -305,8 +310,8 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
       return await serveMediaFile(req, res, file, {
         'Content-Type': types[format],
         'Content-Disposition': 'attachment; filename="' + fileLabel(id) + '.' + format + '"',
-        'Cache-Control': sessionFormat ? 'private, no-store' : 'public, max-age=600'
-      });
+        'Cache-Control': sessionFormat || catalogVideo ? 'private, no-store' : 'public, max-age=600'
+      }, !catalogVideo);
     } catch (error) {
       if (res.destroyed || res.headersSent) return;
       if (prepareStarted !== undefined && !res.hasHeader('Server-Timing')) {

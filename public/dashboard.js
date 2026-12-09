@@ -34,7 +34,7 @@ const endpoints = {
   searchYoutube: { title: 'Buscar en YouTube', group: 'media', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 200, timeout: jsonTimeout },
   status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
   health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout },
-  nsfw: { title: 'Imágenes por categoría', group: 'nsfw', path: '/nsfw', param: 'categoria', optionalParam: true, label: 'Categoría (opcional)', sample: 'tts', placeholder: 'Ej. tts, coreanas o girls', help: 'Deja el campo vacío para ver las categorías. Escribe una para pedir un enlace aleatorio de su catálogo.', limit: 32, timeout: jsonTimeout }
+  nsfw: { title: 'Contenido por categoría', group: 'nsfw', path: '/nsfw', param: 'categoria', optionalParam: true, label: 'Categoría (opcional)', sample: 'tetas', placeholder: 'tetas, coreanas, girls, hentai, tiktoknsfw', help: 'Deja el campo vacío para ver las categorías. Tetas, coreanas, girls y hentai devuelven un enlace aleatorio. TikTokNSFW devuelve un MP4.', limit: 32, file: 'tiktok-nsfw.mp4', mime: 'video/mp4', acceptsJson: true, timeout: mediaTimeout }
 };
 const themes = {
   sakura: { label: 'Marfil', background: '#f7efed' },

@@ -25,8 +25,9 @@ API pública para bots. Pasale el enlace a un video de YouTube, Instagram, Faceb
 | GET | `/reacciones/enojo/aleatoria` | Enlace directo a un clip al azar de la categoría |
 | GET | `/sfw/interaction?inter=angry` | Archivo MP4 al azar de la categoría |
 | GET | `/sfw/interaction?inter=list` | JSON con los identificadores de interacciones admitidos |
-| GET | `/nsfw` | Categorías +18 y cantidad de imágenes configuradas |
-| GET | `/nsfw?categoria=tts` | Enlace aleatorio de la categoría en JSON |
+| GET | `/nsfw` | Categorías +18 y cantidad de elementos configurados |
+| GET | `/nsfw?categoria=tetas` | Enlace aleatorio de la categoría en JSON |
+| GET | `/nsfw?categoria=tiktoknsfw` | MP4 aleatorio de TikTok preparado al pedirlo |
 | GET | `/reacciones/archivos/ID.mp4` | Video del catálogo alojado por Yae. Admite `HEAD` y `Range` |
 | GET | `/health` | `{"ok":true}` si la API está escuchando |
 | GET | `/status` | Tiempo activo, estado por servicio y totales del catálogo |
@@ -112,14 +113,14 @@ El catálogo `reactions.json` guarda los enlaces HTTPS directos por categoría. 
 
 Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) autorizados para su redistribución. Para incorporar más clips propios o con permiso, usá MP4 con H.264, conservá un nombre basado en la huella SHA-256 del archivo y agregá su enlace a la categoría correspondiente.
 
-## Imágenes +18
+## Catálogo +18
 
-`/nsfw` lista las categorías `tts`, `coreanas` y `girls`. Con `?categoria=tts` devuelve un objeto con `categoria`, `imagen` y el `credito` si está configurado. Las categorías vacías devuelven HTTP 404 con el código `nsfw_empty`.
+`/nsfw` lista las categorías de imágenes y videos. `tetas` (también `tts`), `coreanas`, `girls` y `hentai` devuelven un objeto con `categoria`, `imagen` y el `credito` si está configurado. `tiktoknsfw` (también `tiktok`) elige un enlace original del catálogo y usa el mismo ejecutor y la misma caché temporal que `/tt`. Devuelve el `video/mp4` completo en una sola solicitud y aplica los mismos errores de descarga. Las categorías vacías devuelven HTTP 404 con el código `nsfw_empty`.
 
-Para cargar imágenes, configura `NSFW_CATALOG_JSON` en Render con un objeto JSON. Cada categoría acepta URLs HTTPS directas o entradas con crédito. Usá enlaces públicos destinados a redistribución y material propio o autorizado. El bot puede incluir el crédito al reenviar la imagen.
+Configura `NSFW_CATALOG_JSON` en Render con un objeto JSON. Las categorías de imagen aceptan URLs HTTPS directas o entradas con crédito. `tiktoknsfw` acepta enlaces originales a videos de TikTok. Usá material propio o autorizado para redistribución. El bot puede incluir el crédito al reenviar una imagen.
 
 ```json
-{"tts":[{"imagen":"https://imagenes.example/archivo.webp","credito":"Autor · licencia"}],"coreanas":[],"girls":[]}
+{"tetas":[{"imagen":"https://imagenes.example/archivo.webp","credito":"Autor · licencia"}],"coreanas":[],"girls":[],"hentai":[],"tiktoknsfw":[]}
 ```
 
 ## Descargas de YouTube

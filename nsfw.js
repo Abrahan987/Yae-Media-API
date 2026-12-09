@@ -1,14 +1,26 @@
+import { parseSocialVideo } from './social-urls.js';
+
 const categories = new Map([
-  ['tts', 'TTS'],
+  ['tts', 'Tetas'],
   ['coreanas', 'Coreanas'],
+  ['hentai', 'Hentai'],
+  ['tiktoknsfw', 'TikTok NSFW'],
   ['girls', 'Girls']
 ]);
 
 const aliases = new Map([
   ['tetas', 'tts'], ['boobs', 'tts'],
   ['corean', 'coreanas'], ['korean', 'coreanas'],
+  ['tiktok', 'tiktoknsfw'],
   ['chicas', 'girls']
 ]);
+
+const configAliases = new Map([['tts', 'tetas'], ['tiktoknsfw', 'tiktok']]);
+
+function imageUrl(input) {
+  const url = typeof input === 'string' && input.length <= 2048 ? URL.parse(input) : null;
+  return url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+}
 
 export function loadNsfwCatalog(raw = process.env.NSFW_CATALOG_JSON) {
   let configured = {};
@@ -23,18 +35,23 @@ export function loadNsfwCatalog(raw = process.env.NSFW_CATALOG_JSON) {
   }
 
   return new Map([...categories].map(([id, nombre]) => {
-    const images = new Map();
-    const entries = configured[id];
-    if (Array.isArray(entries)) {
+    const isTikTok = id === 'tiktoknsfw';
+    const linkKey = isTikTok ? 'url' : 'imagen';
+    const links = new Map();
+    const alias = configAliases.get(id);
+    const lists = [alias ? configured[alias] : undefined, configured[id]];
+    for (const entries of lists) {
+      if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
-        const input = typeof entry === 'string' ? entry : entry?.imagen;
-        const url = typeof input === 'string' && input.length <= 2048 ? URL.parse(input) : null;
-        if (url?.protocol !== 'https:' || url.username || url.password) continue;
+        const input = typeof entry === 'string' ? entry : entry?.[linkKey];
+        const url = isTikTok ? parseSocialVideo('tiktok', input)?.url : imageUrl(input);
+        if (!url) continue;
         const credito = typeof entry?.credito === 'string' ? entry.credito.trim().slice(0, 300) : '';
-        images.set(url.href, { imagen: url.href, ...(credito && { credito }) });
+        links.set(url, { [linkKey]: url, ...(credito && { credito }) });
       }
     }
-    return [id, { id, nombre, imagenes: [...images.values()] }];
+    const entries = [...links.values()];
+    return [id, isTikTok ? { id, nombre, imagenes: [], tiktoks: entries } : { id, nombre, imagenes: entries }];
   }));
 }
 
