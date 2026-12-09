@@ -115,9 +115,9 @@ Este catálogo se preparó con clips de [Stellar](https://api.stellarwa.xyz/) au
 
 ## Catálogo +18
 
-`/nsfw` lista las categorías de imágenes y videos. `tetas` (también `tts`), `coreanas`, `girls` y `hentai` devuelven un objeto con `categoria`, `imagen` y el `credito` si está configurado. `tiktoknsfw` (también `tiktok`) elige un enlace original del catálogo y usa el mismo ejecutor y la misma caché temporal que `/tt`. Devuelve el `video/mp4` completo en una sola solicitud y aplica los mismos errores de descarga. Las categorías vacías devuelven HTTP 404 con el código `nsfw_empty`.
+`/nsfw` lista las categorías de imágenes y videos. `tetas` (también `tts`), `coreanas`, `girls` y `hentai` devuelven un objeto con `categoria`, `imagen` y el `credito` si está configurado. `tiktoknsfw` (también `tiktok`) elige un enlace original del catálogo y usa el mismo ejecutor y la misma caché temporal que `/tt`. Devuelve el `video/mp4` completo en una sola solicitud y aplica los mismos errores de descarga. La categoría `girls` se conserva por compatibilidad. Las categorías vacías devuelven HTTP 404 con el código `nsfw_empty`.
 
-Configura `NSFW_CATALOG_JSON` en Render con un objeto JSON. Las categorías de imagen aceptan URLs HTTPS directas o entradas con crédito. `tiktoknsfw` acepta enlaces originales a videos de TikTok. Usá material propio o autorizado para redistribución. El bot puede incluir el crédito al reenviar una imagen.
+El catálogo se incluye en `nsfw-catalog.json`, así que no hace falta cargar una variable en Render. Si configuras `NSFW_CATALOG_JSON`, sus categorías reemplazan a las entradas predeterminadas del mismo nombre. Las categorías de imagen aceptan URLs HTTPS directas o entradas con crédito. `tiktoknsfw` acepta enlaces originales a videos de TikTok. El bot puede incluir el crédito al reenviar una imagen.
 
 ```json
 {"tetas":[{"imagen":"https://imagenes.example/archivo.webp","credito":"Autor · licencia"}],"coreanas":[],"girls":[],"hentai":[],"tiktoknsfw":[]}
