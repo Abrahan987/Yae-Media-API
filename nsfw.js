@@ -1,4 +1,7 @@
 import { parseSocialVideo } from './social-urls.js';
+import { readFileSync } from 'node:fs';
+
+const defaultCatalog = readFileSync(new URL('./nsfw-catalog.json', import.meta.url), 'utf8');
 
 const categories = new Map([
   ['tts', 'Tetas'],
@@ -22,7 +25,7 @@ function imageUrl(input) {
   return url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
 }
 
-export function loadNsfwCatalog(raw = process.env.NSFW_CATALOG_JSON) {
+export function loadNsfwCatalog(raw = process.env.NSFW_CATALOG_JSON || defaultCatalog) {
   let configured = {};
   if (raw) {
     try {
