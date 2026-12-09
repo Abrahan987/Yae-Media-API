@@ -25,13 +25,23 @@ function imageUrl(input) {
   return url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
 }
 
-export function loadNsfwCatalog(raw = process.env.NSFW_CATALOG_JSON || defaultCatalog) {
+export function loadNsfwCatalog(raw) {
   let configured = {};
+  if (raw === undefined) {
+    try { configured = JSON.parse(defaultCatalog); } catch {}
+    raw = process.env.NSFW_CATALOG_JSON;
+  }
   if (raw) {
     try {
       const value = JSON.parse(raw);
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError();
-      configured = value;
+      for (const [key, entries] of Object.entries(value)) {
+        if (Array.isArray(entries) && Array.isArray(configured[key])) {
+          configured[key] = [...configured[key], ...entries];
+        } else {
+          configured[key] = entries;
+        }
+      }
     } catch {
       console.warn('NSFW_CATALOG_JSON no contiene un objeto JSON válido.');
     }
@@ -62,3 +72,4 @@ export function nsfwCategoryId(value) {
   const name = value.trim().toLowerCase();
   return aliases.get(name) ?? name;
 }
+
