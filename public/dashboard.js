@@ -34,7 +34,7 @@ const endpoints = {
   searchYoutube: { title: 'Buscar en YouTube', group: 'media', path: '/search/yt', param: 'query', label: 'Texto de búsqueda', sample: 'Node.js tutorial', help: 'Devuelve hasta cinco resultados de YouTube en JSON.', limit: 200, timeout: jsonTimeout },
   status: { title: 'Estado por servicio', group: 'service', path: '/status', help: 'Incluye tiempo activo y estado de los servicios.', timeout: jsonTimeout },
   health: { title: 'Disponibilidad de Yae', group: 'service', path: '/health', help: 'Comprueba si el servidor responde.', timeout: jsonTimeout },
-  nsfw: { title: 'Contenido por categoría', group: 'nsfw', path: '/nsfw', param: 'categoria', optionalParam: true, label: 'Categoría (opcional)', sample: 'tetas', placeholder: 'tetas, coreanas, girls, hentai, tiktoknsfw', help: 'Deja el campo vacío para ver las categorías. Tetas, coreanas, girls y hentai devuelven un enlace aleatorio. TikTokNSFW devuelve un MP4.', limit: 32, file: 'tiktok-nsfw.mp4', mime: 'video/mp4', acceptsJson: true, timeout: mediaTimeout }
+  nsfw: { title: 'Contenido por categoría', group: 'nsfw', path: '/nsfw', param: 'categoria', optionalParam: true, label: 'Categoría (opcional)', sample: 'tetas', placeholder: 'tetas, coreanas, girls, hentai, tiktoknsfw', help: 'Deja el campo vacío para ver las categorías. Tetas, coreanas, girls y hentai devuelven la imagen. TikTokNSFW devuelve un MP4.', limit: 32, file: 'nsfw', mime: 'image/jpeg', acceptsJson: true, timeout: mediaTimeout }
 };
 const themes = {
   sakura: { label: 'Marfil', background: '#f7efed' },
@@ -255,7 +255,10 @@ function showFile(blob, type, endpoint) {
     preview.append(player);
   }
   download.href = objectUrl;
-  download.download = endpoint.file;
+  const imageExtensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
+  download.download = endpoint.group === 'nsfw'
+    ? type === 'video/mp4' ? 'tiktok-nsfw.mp4' : 'yae-nsfw.' + (imageExtensions[type] || 'img')
+    : endpoint.file;
   download.hidden = false;
 }
 
@@ -594,3 +597,4 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', event => { if (event.persisted) void refreshHealth(); });
 renderRoutes();
 void refreshHealth();
+
