@@ -114,6 +114,68 @@ async function serveReactionFile(req, res, filename, cacheControl) {
   });
 }
 
+async function serveNsfwImage(req, res, entry, category) {
+  const target = URL.parse(entry.imagen);
+  if (!target || target.protocol !== 'https:' || target.hostname !== 'files.catbox.moe' ||
+    target.username || target.password || target.port) {
+    throw new MediaError(502, 'nsfw_source', 'La imagen debe alojarse en files.catbox.moe.');
+  }
+  const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+  const disconnect = () => controller.abort();
+  res.once('close', disconnect);
+  let upstream;
+  try {
+    upstream = await fetch(target, { redirect: 'error', signal, headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif' } });
+    if (!upstream.ok || !upstream.body) {
+      await upstream.body?.cancel().catch(() => {});
+      throw new MediaError(502, 'nsfw_upstream', 'Catbox no pudo entregar la imagen.');
+    }
+    const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const extensions = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'],
+      ['image/gif', 'gif'], ['image/avif', 'avif']]);
+    const extension = extensions.get(contentType);
+    if (!extension) {
+      await upstream.body.cancel().catch(() => {});
+      throw new MediaError(502, 'nsfw_image_type', 'Catbox no devolvió un formato de imagen compatible.');
+    }
+    const maxBytes = 8 * 1024 * 1024;
+    const advertisedSize = Number(upstream.headers.get('content-length') || 0);
+    if (advertisedSize > maxBytes) {
+      await upstream.body.cancel().catch(() => {});
+      throw new MediaError(413, 'nsfw_image_size', 'La imagen supera el límite de 8 MiB.');
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of upstream.body) {
+      size += chunk.length;
+      if (size > maxBytes) {
+        controller.abort();
+        throw new MediaError(413, 'nsfw_image_size', 'La imagen supera el límite de 8 MiB.');
+      }
+      chunks.push(Buffer.from(chunk));
+    }
+    if (res.destroyed) return;
+    if (!size) throw new MediaError(502, 'nsfw_upstream', 'Catbox devolvió una imagen vacía.');
+    const data = Buffer.concat(chunks, size);
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': data.length,
+      'Content-Disposition': `inline; filename="yae-${category}.${extension}"`,
+      'Cache-Control': 'public, max-age=300',
+      'X-Yae-Category': category
+    });
+    return res.end(req.method === 'HEAD' ? undefined : data);
+  } catch (error) {
+    if (res.destroyed) return;
+    if (error instanceof MediaError) throw error;
+    if (signal.aborted) throw new MediaError(504, 'nsfw_image_timeout', 'Catbox tardó demasiado en responder.');
+    throw new MediaError(502, 'nsfw_upstream', 'No se pudo obtener la imagen desde Catbox.');
+  } finally {
+    res.off('close', disconnect);
+  }
+}
+
 function singleParameter(searchParams, names) {
   const values = names.flatMap(name => searchParams.getAll(name));
   if (values.length !== 1 || !values[0].trim()) {
@@ -210,7 +272,7 @@ export function makeServer(store = mediaStore(), resolvePlay = loadCatalog(), re
           throw new MediaError(404, 'nsfw_empty', 'Esa categoría todavía no tiene ' + unavailable + '.');
         }
         const entry = entries[randomInt(entries.length)];
-        if (!category.tiktoks) return json(res, 200, { categoria: id, ...entry });
+        if (!category.tiktoks) return await serveNsfwImage(req, res, entry, id);
         catalogVideo = entry.url;
       }
       const tool = jsonTools.get(url.pathname);
@@ -346,3 +408,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   server.listen(port, '0.0.0.0', () => console.log('Yae Media API escuchando en ' + port));
   process.once('SIGTERM', () => { server.close(); server.closeAllConnections(); });
 }
+
