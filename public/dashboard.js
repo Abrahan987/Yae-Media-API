@@ -71,6 +71,7 @@ const healthBadge = byId('health-badge');
 const healthLabel = byId('health-label');
 const healthTime = byId('health-time');
 const refreshButton = byId('refresh-health');
+const routeSearch = byId('route-search');
 let selected;
 let launcher;
 let pending;
@@ -186,6 +187,11 @@ function renderRoutes() {
     title.textContent = category.title;
     section.setAttribute('aria-labelledby', title.id);
     header.append(icon, title);
+    const categoryTotal = Object.values(endpoints).filter(endpoint => endpoint.group === group).length;
+    const count = document.createElement('span');
+    count.className = 'category-count';
+    count.textContent = String(categoryTotal).padStart(2, '0');
+    header.append(count);
     const list = document.createElement('ul');
     list.className = 'category-routes';
     for (const [key, endpoint] of Object.entries(endpoints)) {
@@ -194,6 +200,7 @@ function renderRoutes() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'route-button';
+      button.dataset.search = [endpoint.title, endpoint.path, category.title, endpoint.help ?? ''].join(' ').toLocaleLowerCase('es');
       button.setAttribute('aria-haspopup', 'dialog');
       const method = document.createElement('span');
       method.className = 'method';
@@ -218,6 +225,29 @@ function renderRoutes() {
     section.append(header, list);
     routes.append(section);
   }
+  const total = Object.keys(endpoints).length;
+  byId('route-total').textContent = String(total);
+  byId('hero-route-total').textContent = String(total);
+  filterRoutes();
+}
+
+function filterRoutes() {
+  const query = routeSearch.value.trim().toLocaleLowerCase('es');
+  let visible = 0;
+  for (const section of routes.children) {
+    let categoryVisible = 0;
+    for (const row of section.querySelectorAll('.category-routes li')) {
+      const button = row.querySelector('.route-button');
+      const matches = button.dataset.search.includes(query);
+      row.hidden = !matches;
+      if (matches) categoryVisible++;
+    }
+    section.hidden = categoryVisible === 0;
+    visible += categoryVisible;
+  }
+  byId('route-count').textContent = query
+    ? visible + (visible === 1 ? ' endpoint encontrado' : ' endpoints encontrados')
+    : visible + ' endpoints disponibles · selecciona una ruta para probarla';
 }
 
 function requestUrl(endpoint, value, secondaryValue) {
@@ -508,6 +538,9 @@ form.addEventListener('submit', async event => {
 function setHealth(state, label) {
   healthBadge.dataset.state = state;
   healthLabel.textContent = label;
+  byId('hero-health').textContent = state === 'ready'
+    ? 'Todos los sistemas activos'
+    : state === 'offline' ? 'Servicio no disponible' : 'Conectando servicios';
   const status = byId('status-api');
   status.dataset.state = state;
   status.textContent = state === 'ready' ? 'Operativa' : label;
@@ -589,6 +622,15 @@ window.addEventListener('hashchange', () => {
 if (location.hash === '#estado') revealStatus();
 
 refreshButton.addEventListener('click', refreshHealth);
+routeSearch.addEventListener('input', filterRoutes);
+window.addEventListener('keydown', event => {
+  const target = event.target;
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+    && !routeDialog.open && !(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement)) {
+    event.preventDefault();
+    routeSearch.focus();
+  }
+});
 window.addEventListener('pagehide', () => {
   resetRequest();
   healthRequest?.abort();
